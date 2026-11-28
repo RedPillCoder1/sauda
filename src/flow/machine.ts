@@ -9,7 +9,10 @@ export type Stage =
   | 'readback' // Sauda is reading the request back for a yes
   | 'draft' // the owner went quiet; what he said is kept for later
   | 'declined' // the owner doesn't want a load right now
-  | 'calling'; // the request is confirmed and brokers are being called
+  | 'calling' // the request is confirmed and brokers are being called
+  | 'offer' // Sauda is putting an offer to the owner
+  | 'booked' // the owner said yes and the load is booked
+  | 'no_offers'; // nobody had a load
 
 const TRANSITIONS: Record<Stage, Stage[]> = {
   idle: ['driver_reported'],
@@ -19,7 +22,10 @@ const TRANSITIONS: Record<Stage, Stage[]> = {
   readback: ['asking', 'calling', 'draft'],
   draft: ['asking', 'readback'],
   declined: [],
-  calling: [],
+  calling: ['offer', 'no_offers'],
+  offer: ['booked', 'declined'],
+  booked: [],
+  no_offers: [],
 };
 
 export function canMove(from: Stage, to: Stage): boolean {
@@ -27,4 +33,7 @@ export function canMove(from: Stage, to: Stage): boolean {
 }
 
 /** Stages where the owner is in a conversation with Sauda about the request. */
-export const OWNER_TALKING: Stage[] = ['asking', 'readback', 'draft', 'calling', 'declined'];
+export const OWNER_TALKING: Stage[] = ['asking', 'readback', 'draft', 'declined'];
+
+/** Stages where the owner's phone shows the broker calls. */
+export const SEARCHING: Stage[] = ['calling', 'offer', 'booked', 'no_offers'];

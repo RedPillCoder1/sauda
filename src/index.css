@@ -123,12 +123,26 @@ button:disabled {
 
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 12px;
+  gap: 8px 14px;
   padding: 6px 6px 6px 14px;
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 22px;
+}
+
+.toolbar__group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.toolbar__divider {
+  width: 1px;
+  height: 20px;
+  background: var(--line);
 }
 
 .toolbar__label {
@@ -151,6 +165,10 @@ button:disabled {
   color: var(--muted);
   font-size: 13px;
   font-weight: 500;
+}
+
+.segmented__option:disabled {
+  opacity: 0.55;
 }
 
 .segmented__option--on {
@@ -576,6 +594,278 @@ button:disabled {
 .status-pill--ringing {
   background: var(--warn-soft);
   color: var(--warn);
+}
+
+/* Confirmed request, pinned above the broker calls */
+
+.summary {
+  position: sticky;
+  top: -16px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  margin: -16px -16px 12px;
+  padding: 10px 16px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+
+.summary__route {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.summary__meta {
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The offer waiting for a yes, or the booking */
+
+.proposal {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1.5px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  animation: rise 0.25s ease-out;
+}
+
+.proposal--booked {
+  border-color: var(--listening);
+  background: var(--listening-soft);
+}
+
+.proposal--empty {
+  border-color: var(--line);
+  background: var(--surface);
+}
+
+.proposal__label {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.proposal--booked .proposal__label {
+  color: var(--listening);
+}
+
+.proposal--empty .proposal__label {
+  color: var(--muted);
+}
+
+.proposal__row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 8px;
+}
+
+.proposal__broker {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.proposal__price {
+  font-weight: 700;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.proposal__detail {
+  grid-column: 1 / -1;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.proposal__total {
+  padding-top: 6px;
+  border-top: 1px solid rgb(29 78 216 / 0.2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Broker call board */
+
+.board__title {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.board__list {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.callcard {
+  display: grid;
+  gap: 6px;
+  padding: 10px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  animation: rise 0.25s ease-out;
+}
+
+.callcard--proposed {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.callcard--booked {
+  border-color: var(--listening);
+  box-shadow: 0 0 0 1px var(--listening);
+}
+
+.callcard__top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.callcard__rank {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.callcard__name {
+  overflow: hidden;
+  font-weight: 600;
+  font-size: 13.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.callcard__trusted {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--listening);
+}
+
+.callcard__status {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.callcard__status--ringing,
+.callcard__status--talking {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.callcard__status--talking::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 1px;
+  animation: blink 1.2s ease-in-out infinite;
+}
+
+.callcard__status--offer,
+.callcard__status--booked {
+  background: var(--listening-soft);
+  color: var(--listening);
+}
+
+.callcard__status--red {
+  background: #fdecec;
+  color: #b91c1c;
+}
+
+.callcard__offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.callcard__prices {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.callcard__price {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.callcard__price--old {
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--faint);
+  text-decoration: line-through;
+}
+
+.callcard__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tag {
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.tag--red {
+  background: #fdecec;
+  color: #b91c1c;
+}
+
+.callcard__line {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--muted);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  animation: rise 0.2s ease-out;
+}
+
+.callcard__who {
+  font-weight: 600;
+  color: var(--ink);
 }
 
 /* Conversation */

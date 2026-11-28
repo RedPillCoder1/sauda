@@ -47,6 +47,31 @@ export const lines = {
     show: 'Abhi koi gaadi khali nahi hai.',
     en: 'None of your trucks is empty right now.',
   },
+  nextOffer: {
+    speak: 'अगला ऑफ़र सुनाऊँ?',
+    show: 'Agla offer sunaun?',
+    en: 'Shall I tell you the next offer?',
+  },
+  noMoreOffers: {
+    speak: 'ठीक है। और कोई सही ऑफ़र नहीं है, अभी बुक नहीं कर रहा।',
+    show: 'Theek hai. Aur koi sahi offer nahi hai, abhi book nahi kar raha.',
+    en: "Okay. There are no other good offers, so I'm not booking anything for now.",
+  },
+  notBookingYet: {
+    speak: 'ठीक है, अभी बुक नहीं कर रहा। बुक करना हो तो बोलिए।',
+    show: 'Theek hai, abhi book nahi kar raha. Book karna ho to boliye.',
+    en: "Okay, I'm not booking yet. Just say so when you want to book.",
+  },
+  noOffers: {
+    speak: 'कोई लोड नहीं मिला। फ़्लोर कम करूँ, या तीस मिनट बाद फिर कोशिश करूँ?',
+    show: 'Koi load nahi mila. Floor kam karun, ya 30 minute baad phir try karun?',
+    en: 'No load found. Shall I lower the floor, or try again in 30 minutes?',
+  },
+  alreadyBooked: {
+    speak: 'लोड बुक हो चुका है।',
+    show: 'Load book ho chuka hai.',
+    en: 'The load is already booked.',
+  },
   searchStarting: {
     speak: 'ठीक है, ब्रोकर्स को फ़ोन कर रहा हूँ।',
     show: 'Theek hai, brokers ko phone kar raha hoon.',

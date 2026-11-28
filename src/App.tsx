@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { owner } from './data/seed';
 import { answerCall, begin, declineCall, tapMic, typeReply } from './flow/demo';
-import { OWNER_TALKING } from './flow/machine';
-import { useSession } from './flow/session';
+import { OWNER_TALKING, SEARCHING } from './flow/machine';
+import { session, useSession } from './flow/session';
 import { voice, type Phone, type VoiceState } from './speech/engine';
 import { useVoice } from './speech/useVoice';
+import { CallBoard } from './ui/CallBoard';
 import { Caption } from './ui/Caption';
 import { Conversation } from './ui/Conversation';
 import { DebugInput } from './ui/DebugInput';
@@ -15,7 +16,9 @@ import { LogoMark } from './ui/icons';
 import { MicButton } from './ui/MicButton';
 import { Notices } from './ui/Notices';
 import { PhoneFrame, type PhoneActivity } from './ui/PhoneFrame';
+import { ProposalBanner } from './ui/ProposalBanner';
 import { RequestCard } from './ui/RequestCard';
+import { RequestSummary } from './ui/RequestSummary';
 import { Toolbar } from './ui/Toolbar';
 
 function activityOf(state: VoiceState, phone: Phone): PhoneActivity {
@@ -26,7 +29,7 @@ function activityOf(state: VoiceState, phone: Phone): PhoneActivity {
 
 export default function App() {
   const voiceState = useVoice();
-  const { stage, fleet, request } = useSession();
+  const { stage, fleet, request, calls, proposal, scenario } = useSession();
   const [starting, setStarting] = useState(false);
   const truck = fleet[0];
   const started = voiceState.started;
@@ -76,6 +79,16 @@ export default function App() {
 
   const ownerScreen = ringing ? (
     <IncomingCall truck={truck} onAnswer={answerCall} onDecline={declineCall} />
+  ) : SEARCHING.includes(stage) || (stage === 'declined' && calls.length > 0) ? (
+    <>
+      <RequestSummary request={request} />
+      <ProposalBanner stage={stage} proposal={proposal} />
+      <CallBoard
+        calls={calls}
+        ranked={stage !== 'calling'}
+        proposed={stage === 'offer' || stage === 'booked' ? (proposal?.offers.map((o) => o.brokerId) ?? []) : []}
+      />
+    </>
   ) : OWNER_TALKING.includes(stage) ? (
     <>
       <RequestCard request={request} stage={stage} />
@@ -102,8 +115,11 @@ export default function App() {
         started={started}
         starting={starting}
         inputLang={voiceState.inputLang}
+        scenario={scenario}
+        scenarioLocked={SEARCHING.includes(stage)}
         onStart={start}
         onLangChange={(lang) => voice.setInputLang(lang)}
+        onScenarioChange={(next) => session.update({ scenario: next })}
       />
 
       <Notices problems={voiceState.problems} />

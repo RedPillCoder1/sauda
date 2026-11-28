@@ -8,7 +8,9 @@ import { parseDriverReport } from '../understand/driver';
 import { hasAnyField, parseRequest, requestFor } from '../understand/request';
 import { classifyYesNo } from '../understand/yesNo';
 import { offerSearch, ownerAlreadyTold, tellingOwner } from './phrases';
+import { cancelCalls } from './calls';
 import { collectRequest } from './requestDialog';
+import { answerWaitingOffer, search } from './search';
 import { session } from './session';
 
 let busy = false;
@@ -56,7 +58,13 @@ async function answerOffer(reply: string) {
     await voice.say('owner', lines.notSearching);
     return;
   }
-  await collectRequest('owner', truck, reply);
+  await requestThenSearch(reply);
+}
+
+/** Collects (or resumes) the request, and on a confirmed yes calls the brokers. */
+async function requestThenSearch(reply: string) {
+  const request = await collectRequest('owner', session.truck(), reply);
+  if (request) await search(request);
 }
 
 /** Handles speech on a phone when Sauda hadn't asked anything. */
@@ -71,7 +79,11 @@ async function respond(phone: Phone, heard: Heard) {
   }
 
   if (stage === 'asking' || stage === 'readback' || stage === 'draft') {
-    await collectRequest('owner', session.truck(), heard.text);
+    await requestThenSearch(heard.text);
+  } else if (stage === 'offer') {
+    await answerWaitingOffer(heard.text, session.get().request);
+  } else if (stage === 'booked') {
+    await voice.say('owner', lines.alreadyBooked);
   } else if (stage === 'calling') {
     await voice.say('owner', lines.heard);
   } else if (stage === 'idle' || stage === 'driver_reported') {
@@ -86,6 +98,7 @@ function turn(phone: Phone) {
 /** Runs after "Shuru karein". The story waits for the driver to speak. */
 export function begin() {
   stopRinging();
+  cancelCalls();
   session.reset();
 }
 

@@ -1,11 +1,31 @@
 import { useSyncExternalStore } from 'react';
 import { owner } from '../data/seed';
-import type { LoadRequest, Truck } from '../data/types';
+import type { CallLine } from '../brokers/script';
+import type { LoadRequest, Offer, Scenario, Truck } from '../data/types';
 import { requestFor } from '../understand/request';
 import { canMove, type Stage } from './machine';
 
+export type CallStatus = 'ringing' | 'talking' | 'done';
+
+/** One broker call as the owner's call board shows it. */
+export interface CallView {
+  brokerId: string;
+  wave: 1 | 2;
+  status: CallStatus;
+  /** Lines revealed so far. */
+  lines: CallLine[];
+  offer: Offer | null;
+  confirmed: boolean;
+}
+
+/** What Sauda is putting to the owner: one full load, or two part loads together. */
+export type Proposal = { kind: 'single'; offers: [Offer] } | { kind: 'combo'; offers: [Offer, Offer] };
+
 export interface Session {
   stage: Stage;
+  scenario: Scenario;
+  calls: CallView[];
+  proposal: Proposal | null;
   /** The owner's trucks, with live status. The first one is the truck the demo follows. */
   fleet: Truck[];
   request: LoadRequest;
@@ -13,7 +33,7 @@ export interface Session {
 
 const initial = (): Session => {
   const fleet = owner.trucks.map((truck) => ({ ...truck }));
-  return { stage: 'idle', fleet, request: requestFor(fleet[0]) };
+  return { stage: 'idle', scenario: 'normal', calls: [], proposal: null, fleet, request: requestFor(fleet[0]) };
 };
 
 let state = initial();
@@ -37,8 +57,9 @@ export const session = {
     const [first, ...rest] = state.fleet;
     session.update({ fleet: [{ ...first, ...patch }, ...rest] });
   },
+  /** Starts the story again, keeping the chosen market scenario. */
   reset() {
-    state = initial();
+    state = { ...initial(), scenario: state.scenario };
     subscribers.forEach((fn) => fn());
   },
   subscribe(fn: () => void) {

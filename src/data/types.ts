@@ -16,6 +16,8 @@ export type TruckStatus = 'on_trip' | 'empty' | 'searching' | 'booked';
 export interface Truck {
   number: string;
   driver: string;
+  /** The driver's name in Devanagari, for the Hindi voice. */
+  driverHi: string;
   capacityTonnes: number;
   city: string;
   status: TruckStatus;
@@ -54,6 +56,8 @@ export interface PartLoad {
 export interface Broker {
   id: string;
   name: string;
+  /** The name in Devanagari, for the Hindi voice. */
+  nameHi: string;
   city: string;
   language: 'hi' | 'mr';
   trusted: boolean;
@@ -61,19 +65,28 @@ export interface Broker {
   /** Hidden from the owner and never revealed by Sauda. */
   offerRange: { min: number; max: number };
   pickup: string;
-  loadingTime: string;
+  /** Loading hour (24-hour clock) on the day the owner wants the load. */
+  loadingHour: number;
   partLoads: PartLoad[];
 }
 
-export type OfferFlag = 'none' | 'red_too_high' | 'red_advance' | 'late' | 'unclear';
+export type OfferFlag =
+  | 'too_high' // more than 25 percent above the route average: red flag
+  | 'advance' // asks for money upfront: red flag
+  | 'late' // loads after the owner's ready-by time
+  | 'below_floor'; // under the owner's lowest fare
 
 export interface Offer {
   brokerId: string;
+  kind: 'full' | 'part';
   pickup: string;
   tonnes: number;
   price: number;
-  loadingTime: string;
-  flag: OfferFlag;
+  loadingAt: Date;
+  detourKm: number;
+  flags: OfferFlag[];
+  /** Every price this broker named, in order, so counter-offers are visible. */
+  priceHistory: number[];
 }
 
 export type Scenario = 'normal' | 'low_market' | 'no_offers';

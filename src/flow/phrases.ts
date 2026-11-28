@@ -1,5 +1,7 @@
 // Lines Sauda builds from live data: Devanagari for the voice, Roman Hinglish on screen, English subtitle.
-import type { Line, LoadRequest, Owner, Truck } from '../data/types';
+import { brokerById } from '../data/seed';
+import type { Line, LoadRequest, Offer, Owner, Truck } from '../data/types';
+import type { Proposal } from './session';
 import { cityByName } from '../understand/cities';
 import { formatIndian, toHindiWords } from '../understand/numbers';
 import type { Concern, RequestField } from '../understand/request';
@@ -127,5 +129,72 @@ export function checkConcern(concern: Concern): Line {
     speak: `पक्का ${toHindiWords(concern.said)}? या ${toHindiWords(concern.alternative)}?`,
     show: `Pakka ${formatIndian(concern.said)}? Ya ${formatIndian(concern.alternative)}?`,
     en: `Did you mean Rs ${formatIndian(concern.said)} or Rs ${formatIndian(concern.alternative)}?`,
+  };
+}
+
+// Offers and booking
+
+const brokerOf = (offer: Offer) => brokerById(offer.brokerId);
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const rupees = (n: number) => `Rs ${formatIndian(n)}`;
+
+/** Why an offer further down the list wasn't first. */
+function caveat(offer: Offer) {
+  if (offer.flags.includes('late')) {
+    return { hi: ' लोडिंग आपके टाइम के बाद है।', show: ' Loading aapke time ke baad hai.', en: ' Loading is after your time.' };
+  }
+  if (offer.flags.includes('below_floor')) {
+    return { hi: ' यह आपके फ़्लोर से कम है।', show: ' Yeh aapke floor se kam hai.', en: ' This is below your floor.' };
+  }
+  return { hi: '', show: '', en: '' };
+}
+
+/** "Sharma Roadlines, 48,500, kal subah 6 baje Okhla se loading. Book karun?" */
+export function proposalLine(proposal: Proposal): Line {
+  if (proposal.kind === 'single') {
+    const [offer] = proposal.offers;
+    const broker = brokerOf(offer);
+    const time = describeTime(offer.loadingAt);
+    const note = caveat(offer);
+    return {
+      speak: `${broker.nameHi}, ${toHindiWords(offer.price)}, ${time.hi} ${cityHi(offer.pickup)} से लोडिंग।${note.hi} बुक करूँ?`,
+      show: `${broker.name}, ${formatIndian(offer.price)}, ${time.show} ${offer.pickup} se loading.${note.show} Book karun?`,
+      en: `${broker.name}, ${rupees(offer.price)}, loading at ${offer.pickup}, ${time.en}.${note.en} Shall I book it?`,
+    };
+  }
+  const [a, b] = proposal.offers;
+  const total = a.price + b.price;
+  const detour = a.detourKm + b.detourKm;
+  return {
+    speak: `पूरा लोड सही भाव पर नहीं मिला। दो पार्ट लोड हैं: ${cityHi(a.pickup)} से ${toHindiWords(a.tonnes)} टन और ${cityHi(b.pickup)} से ${toHindiWords(b.tonnes)} टन। कुल ${toHindiWords(total)}, ${toHindiWords(detour)} किलोमीटर ज़्यादा। बुक करूँ?`,
+    show: `Pura load sahi bhaav pe nahi mila. Do part load hain: ${a.pickup} se ${a.tonnes} ton aur ${b.pickup} se ${b.tonnes} ton. Kul ${formatIndian(total)}, ${detour} km zyada. Book karun?`,
+    en: `No full load at a good price. There are two part loads: ${a.tonnes} tonnes from ${a.pickup} and ${b.tonnes} tonnes from ${b.pickup}. ${rupees(total)} in all, ${detour} km extra. Shall I book them?`,
+  };
+}
+
+export function bookedForOwner(driver: string, driverHi: string): Line {
+  return {
+    speak: `बुक हो गया। ${driverHi} को बता रहा हूँ।`,
+    show: `Book ho gaya. ${driver} ko bata raha hoon.`,
+    en: `Booked. I'm telling ${driver}.`,
+  };
+}
+
+/** What the driver hears: where and when to load, and where it goes. */
+export function bookedForDriver(proposal: Proposal, to: string | null): Line {
+  const [first, second] = proposal.offers;
+  const time = describeTime(first.loadingAt);
+  const broker = brokerOf(first);
+  if (proposal.kind === 'single' || !second) {
+    return {
+      speak: `लोड मिल गया। ${time.hi} ${cityHi(first.pickup)} में ${broker.nameHi} पहुँचना है। ${cityHi(to)} का लोड है।`,
+      show: `Load mil gaya. ${capitalize(time.show)} ${first.pickup} mein ${broker.name} pahunchna hai. ${to} ka load hai.`,
+      en: `Load found. Be at ${broker.name}, ${first.pickup}, ${time.en}. It goes to ${to}.`,
+    };
+  }
+  return {
+    speak: `दो पार्ट लोड मिले। ${time.hi} पहले ${cityHi(first.pickup)}, फिर ${cityHi(second.pickup)}। ${cityHi(to)} का लोड है।`,
+    show: `Do part load mile. ${capitalize(time.show)} pehle ${first.pickup}, phir ${second.pickup}. ${to} ka load hai.`,
+    en: `Two part loads found. First ${first.pickup} ${time.en}, then ${second.pickup}. It goes to ${to}.`,
   };
 }

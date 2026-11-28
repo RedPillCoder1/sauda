@@ -20,6 +20,12 @@ describe('story stages', () => {
     expect(canMove('readback', 'asking')).toBe(true);
   });
 
+  it('books only from an offer put to the owner', () => {
+    expect(canMove('calling', 'booked')).toBe(false);
+    expect(canMove('calling', 'offer')).toBe(true);
+    expect(canMove('offer', 'booked')).toBe(true);
+  });
+
   it('only rings after a driver report', () => {
     expect(canMove('idle', 'ringing')).toBe(false);
   });
