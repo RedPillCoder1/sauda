@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
+    "serve": "npm run build && node --env-file-if-exists=.env server/server.mjs",
     "test": "vitest run"
   },
   "dependencies": {

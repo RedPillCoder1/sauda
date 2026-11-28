@@ -2,9 +2,10 @@
 // rest only if nothing meets the floor after wave 1, or after 60 seconds. Lines appear every 2 seconds.
 import { isBookable, isRedFlagged } from '../brokers/negotiate';
 import { brokerIn } from '../brokers/scenarios';
-import { buildCall, openingPrice, type CallScript } from '../brokers/script';
+import { buildCall, openingPrice, type CallLine, type CallScript } from '../brokers/script';
 import { brokers, owner, routeAverage } from '../data/seed';
-import type { Broker, LoadRequest, Offer } from '../data/types';
+import type { Broker, Line, LoadRequest, Offer } from '../data/types';
+import { live, varyBrokerLines } from '../live/live';
 import { session, type CallView } from './session';
 
 const LINE_EVERY_MS = 2000;
@@ -38,6 +39,12 @@ function patchCall(brokerId: string, patch: Partial<CallView>) {
   session.update({ calls: session.get().calls.map((c) => (c.brokerId === brokerId ? { ...c, ...patch } : c)) });
 }
 
+/** True if both texts name the same numbers, so reworded broker lines can never change a price. */
+function sameNumbers(a: string, b: string): boolean {
+  const numbers = (text: string) => (text.match(/\d[\d,]*/g) ?? []).map((n) => n.replace(/,/g, '')).sort().join(' ');
+  return numbers(a) === numbers(b);
+}
+
 /** The best clean full-load price among the given offers or openings. */
 function bestClean(offers: (Offer | null)[]): number | null {
   const prices = offers
@@ -63,6 +70,31 @@ async function runWave(wave: 1 | 2, group: Broker[], request: LoadRequest, earli
   const bestSoFar = Math.max(bestClean(earlier) ?? 0, ...fromOpenings, 0) || null;
   const scripts: CallScript[] = today.map((b) => buildCall(b, { request, owner, routeAverage: average, bestSoFar }));
 
+  // Live mode: ask for varied wording of the brokers' lines while the phones ring. Whatever arrives
+  // in time replaces the scripted wording; prices, flags and Sauda's own lines never change.
+  const reworded = new Map<string, Line>();
+  if (live.isOn()) {
+    const asks = scripts.flatMap((script, s) =>
+      script.lines.flatMap((l, i) =>
+        l.who === 'broker'
+          ? [{ id: `${script.brokerId}:${i}`, style: today[s].vague ? 'vague' : today[s].style, show: l.line.show, en: l.line.en }]
+          : [],
+      ),
+    );
+    void varyBrokerLines(asks).then((lines) => {
+      for (const l of lines) {
+        const [brokerId, index] = l.id.split(':');
+        const original = scripts.find((s) => s.brokerId === brokerId)?.lines[Number(index)];
+        if (original && sameNumbers(original.line.show, l.show)) reworded.set(l.id, { speak: l.speak, show: l.show, en: l.en });
+      }
+    });
+  }
+  const linesUpTo = (script: CallScript, step: number): CallLine[] =>
+    script.lines.slice(0, step + 1).map((l, i) => {
+      const better = reworded.get(`${script.brokerId}:${i}`);
+      return better ? { ...l, line: better } : l;
+    });
+
   session.update({
     calls: [
       ...session.get().calls,
@@ -76,7 +108,7 @@ async function runWave(wave: 1 | 2, group: Broker[], request: LoadRequest, earli
     if (run !== currentRun) return [];
     for (const script of scripts) {
       if (step < script.lines.length) {
-        patchCall(script.brokerId, { status: 'talking', lines: script.lines.slice(0, step + 1) });
+        patchCall(script.brokerId, { status: 'talking', lines: linesUpTo(script, step) });
       }
       if (step === script.lines.length - 1) patchCall(script.brokerId, { status: 'done', offer: script.offer });
     }

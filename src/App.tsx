@@ -3,6 +3,7 @@ import { owner } from './data/seed';
 import { answerCall, begin, declineCall, resetDemo, tapMic, typeReply } from './flow/demo';
 import { OWNER_TALKING, SEARCHING } from './flow/machine';
 import { session, useSession } from './flow/session';
+import { checkLive, live, useLive } from './live/live';
 import { voice, type Phone, type VoiceState } from './speech/engine';
 import { useVoice } from './speech/useVoice';
 import { CallBoard } from './ui/CallBoard';
@@ -30,6 +31,7 @@ function activityOf(state: VoiceState, phone: Phone): PhoneActivity {
 
 export default function App() {
   const voiceState = useVoice();
+  const liveState = useLive();
   const { stage, fleet, request, calls, proposal, scenario, choices, retryAt } = useSession();
   const [starting, setStarting] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -55,7 +57,7 @@ export default function App() {
 
   const start = async () => {
     setStarting(true);
-    await voice.start();
+    await Promise.all([voice.start(), checkLive()]);
     setStarting(false);
     begin();
   };
@@ -147,6 +149,9 @@ export default function App() {
         onScenarioChange={(next) => session.update({ scenario: next })}
         resetting={resetting}
         onReset={reset}
+        liveAvailable={liveState.available}
+        liveOn={liveState.on}
+        onLiveChange={(on) => live.setOn(on)}
       />
 
       <Notices problems={voiceState.problems} />

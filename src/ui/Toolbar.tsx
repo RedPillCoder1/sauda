@@ -15,6 +15,10 @@ interface ToolbarProps {
   onScenarioChange: (scenario: Scenario) => void;
   resetting: boolean;
   onReset: () => void;
+  /** Live mode: null while checking, false when no key is set on the server. */
+  liveAvailable: boolean | null;
+  liveOn: boolean;
+  onLiveChange: (on: boolean) => void;
 }
 
 interface Option<T> {
@@ -22,7 +26,17 @@ interface Option<T> {
   label: string;
 }
 
-function Segmented<T extends string>({ label, options, value, disabled = false, onChange }: { label: string; options: Option<T>[]; value: T; disabled?: boolean; onChange: (value: T) => void }) {
+interface SegmentedProps<T> {
+  label: string;
+  options: Option<T>[];
+  value: T;
+  disabled?: boolean;
+  /** Options that can't be picked right now. */
+  unavailable?: T[];
+  onChange: (value: T) => void;
+}
+
+function Segmented<T extends string>({ label, options, value, disabled = false, unavailable = [], onChange }: SegmentedProps<T>) {
   const id = `seg-${label.replace(/\s/g, '-').toLowerCase()}`;
   return (
     <div className="toolbar__group">
@@ -36,7 +50,7 @@ function Segmented<T extends string>({ label, options, value, disabled = false, 
             type="button"
             role="radio"
             aria-checked={value === option.value}
-            disabled={disabled}
+            disabled={disabled || unavailable.includes(option.value)}
             className={`segmented__option${value === option.value ? ' segmented__option--on' : ''}`}
             onClick={() => onChange(option.value)}
           >
@@ -53,10 +67,16 @@ const languages: Option<InputLang>[] = [
   { value: 'mr-IN', label: 'Marathi' },
 ];
 
+const modes: Option<'demo' | 'live'>[] = [
+  { value: 'demo', label: 'Demo' },
+  { value: 'live', label: 'Live' },
+];
+
 const markets = (Object.keys(scenarioLabels) as Scenario[]).map((value) => ({ value, label: scenarioLabels[value] }));
 
 export function Toolbar(props: ToolbarProps) {
   const { started, starting, inputLang, scenario, scenarioLocked, onStart, onLangChange, onScenarioChange, resetting, onReset } = props;
+  const { liveAvailable, liveOn, onLiveChange } = props;
   if (!started) {
     return (
       <div className="start">
@@ -73,6 +93,15 @@ export function Toolbar(props: ToolbarProps) {
       <Segmented label="Speech input" options={languages} value={inputLang} onChange={onLangChange} />
       <span className="toolbar__divider" aria-hidden />
       <Segmented label="Market" options={markets} value={scenario} disabled={scenarioLocked} onChange={onScenarioChange} />
+      <span className="toolbar__divider" aria-hidden />
+      <Segmented
+        label="Mode"
+        options={modes}
+        value={liveOn ? 'live' : 'demo'}
+        unavailable={liveAvailable ? [] : ['live']}
+        onChange={(mode) => onLiveChange(mode === 'live')}
+      />
+      {liveAvailable === false && <span className="toolbar__note">Live: key not set</span>}
       <button type="button" className="toolbar__reset" onClick={onReset} disabled={resetting}>
         <ResetIcon />
         {resetting ? 'Resetting' : 'Reset demo'}

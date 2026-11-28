@@ -6,6 +6,8 @@ import { voice, type Phone } from '../speech/engine';
 import { matchCity } from '../understand/cities';
 import { parseAmount } from '../understand/numbers';
 import {
+  fieldCount,
+  fillGaps,
   findConcern,
   hasAnyField,
   mergeRequest,
@@ -13,8 +15,11 @@ import {
   parseRequest,
   type CityField,
   type Concern,
+  type ParsedRequest,
   type RequestField,
 } from '../understand/request';
+import { tokenize } from '../understand/text';
+import { live, rewriteForRules } from '../live/live';
 import { classifyYesNo, type Answer } from '../understand/yesNo';
 import { choicesFor } from './choices';
 import { askFor, checkConcern, chooseCity, readback } from './phrases';
@@ -74,19 +79,30 @@ async function confirm(phone: Phone, line: Line, truck: Truck): Promise<{ answer
 }
 
 /**
+ * Reads what the owner said. The rules go first; in live mode, a longer sentence where the rules
+ * found fewer than three details is also rewritten by the model, and that fills only the gaps.
+ */
+async function understand(text: string, truck: Truck): Promise<ParsedRequest> {
+  const rules = parseRequest(text, truck);
+  if (!live.isOn() || fieldCount(rules) >= 3 || tokenize(text).length < 3) return rules;
+  const line = await rewriteForRules(text);
+  return line ? fillGaps(rules, parseRequest(line, truck)) : rules;
+}
+
+/**
  * Runs the owner's side until the request is confirmed (returns it) or he says no,
  * goes quiet, or the turn budget runs out (returns null).
  */
 export async function collectRequest(phone: Phone, truck: Truck, firstReply: string | null): Promise<LoadRequest | null> {
   let request = session.get().request;
-  let pending = firstReply;
+  let pending: ParsedRequest | null = firstReply ? await understand(firstReply, truck) : null;
   const checked = new Set<Concern['kind']>();
   const failures = new Map<RequestField, number>();
   session.moveTo('asking');
 
   for (let turn = 0; turn < MAX_TURNS; turn++) {
     if (pending) {
-      const parsed = parseRequest(pending, truck);
+      const parsed = pending;
       request = mergeRequest(request, parsed);
       if (parsed.floorPrice !== undefined) checked.delete('price_check');
       if (parsed.tonnes !== undefined) checked.delete('tonnes_over');
@@ -122,10 +138,11 @@ export async function collectRequest(phone: Phone, truck: Truck, firstReply: str
       if (misses >= 2) session.update({ choices: choicesFor(missing, request) });
       const reply = await ask(phone, questionFor(missing, misses));
       if (reply === null) return pause(phone);
-      if (hasAnyField(parseRequest(reply, truck))) {
+      const understood = await understand(reply, truck);
+      if (hasAnyField(understood)) {
         failures.delete(missing);
         session.update({ choices: null });
-        pending = reply;
+        pending = understood;
       } else {
         failures.set(missing, misses + 1);
       }
@@ -143,13 +160,14 @@ export async function collectRequest(phone: Phone, truck: Truck, firstReply: str
     }
     session.moveTo('asking');
     // "Nahi, 50 hazaar" carries its own correction; a bare "nahi" needs a follow-up question.
-    if (hasAnyField(parseRequest(reply.text, truck))) {
-      pending = reply.text;
+    const correction = await understand(reply.text, truck);
+    if (hasAnyField(correction)) {
+      pending = correction;
       continue;
     }
     const change = await ask(phone, lines.askChange);
     if (change === null) return pause(phone);
-    pending = change;
+    pending = await understand(change, truck);
   }
   return pause(phone);
 }

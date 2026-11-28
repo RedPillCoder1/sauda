@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { demoTruck } from '../data/seed';
 import { matchCity } from './cities';
-import { findConcern, mergeRequest, nextMissing, parseRequest, requestFor } from './request';
+import { fieldCount, fillGaps, findConcern, mergeRequest, nextMissing, parseRequest, requestFor } from './request';
 import { parseTime } from './time';
 import { tokenize } from './text';
 
@@ -116,5 +116,18 @@ describe('sanity checks', () => {
 
   it('accepts a sensible request', () => {
     expect(findConcern(complete, demoTruck)).toBeNull();
+  });
+});
+
+describe('combining with a live-mode reading', () => {
+  it('lets the rules win and only fills the gaps', () => {
+    const rules = parseRequest('नागपूरला उद्या सकाळी, पंचेचाळीस हजारच्या खाली नको', demoTruck, now);
+    expect(rules.floorPrice).toBeUndefined();
+    const extra = parseRequest('kal subah Nagpur ka load, 45000 se kam nahi', demoTruck, now);
+    expect(fillGaps(rules, { ...extra, to: 'Mumbai' })).toEqual({ to: 'Nagpur', readyBy: at(1, 8), floorPrice: 45000 });
+  });
+
+  it('counts the fields a reading found', () => {
+    expect(fieldCount(parseRequest('Nagpur ka load, kal subah', demoTruck, now))).toBe(2);
   });
 });

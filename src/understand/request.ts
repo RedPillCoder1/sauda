@@ -146,3 +146,23 @@ export function findConcern(request: LoadRequest, truck: Truck): Concern | null 
   }
   return null;
 }
+
+/** How many fields a parse found. */
+export function fieldCount(parsed: ParsedRequest): number {
+  return (['from', 'to', 'tonnes', 'readyBy', 'floorPrice'] as const).filter((k) => parsed[k] !== undefined).length;
+}
+
+/**
+ * Combines the rule parser's reading with a second reading (from live mode).
+ * The rules win wherever they found something; the second reading only fills the gaps.
+ */
+export function fillGaps(rules: ParsedRequest, extra: ParsedRequest): ParsedRequest {
+  const merged: ParsedRequest = { ...extra };
+  for (const key of ['from', 'to', 'tonnes', 'readyBy', 'floorPrice'] as const) {
+    if (rules[key] !== undefined) (merged as Record<string, unknown>)[key] = rules[key];
+  }
+  const unclear = rules.unclearCity ?? extra.unclearCity;
+  if (unclear && merged[unclear.field] === undefined) merged.unclearCity = unclear;
+  else delete merged.unclearCity;
+  return merged;
+}
