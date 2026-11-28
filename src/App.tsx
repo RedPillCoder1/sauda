@@ -135,7 +135,7 @@ export default function App() {
           <LogoMark />
           <span className="brand__name">Sauda</span>
         </div>
-        <p className="app__tagline">Finds a truck its next load from brokers and other owners, by voice, in Hindi.</p>
+        <p className="app__tagline">Finds a truck its next load from one spoken sentence, with no forms to fill. In Hindi.</p>
       </header>
 
       <Toolbar
