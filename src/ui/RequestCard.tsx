@@ -1,17 +1,18 @@
 import type { LoadRequest } from '../data/types';
-import type { RequestStatus } from '../flow/session';
+import type { Stage } from '../flow/machine';
 import { formatIndian } from '../understand/numbers';
 
 interface RequestCardProps {
   request: LoadRequest;
-  status: RequestStatus;
+  stage: Stage;
 }
 
-const statusLabel: Record<RequestStatus, string> = {
-  idle: 'Waiting',
-  collecting: 'Filling in',
-  confirmed: 'Confirmed',
-  declined: 'Not needed',
+const statusOf: Partial<Record<Stage, { label: string; tone: 'neutral' | 'active' | 'done' }>> = {
+  asking: { label: 'Filling in', tone: 'active' },
+  readback: { label: 'Checking', tone: 'active' },
+  draft: { label: 'Saved for later', tone: 'neutral' },
+  declined: { label: 'Not needed', tone: 'neutral' },
+  calling: { label: 'Searching', tone: 'done' },
 };
 
 function readyByLabel(date: Date, now = new Date()): string {
@@ -26,7 +27,8 @@ function readyByLabel(date: Date, now = new Date()): string {
   return `${day}, ${time}`;
 }
 
-export function RequestCard({ request, status }: RequestCardProps) {
+export function RequestCard({ request, stage }: RequestCardProps) {
+  const status = statusOf[stage] ?? { label: 'Waiting', tone: 'neutral' };
   const rows: { label: string; value: string | null }[] = [
     { label: 'From', value: request.from },
     { label: 'To', value: request.to },
@@ -36,10 +38,10 @@ export function RequestCard({ request, status }: RequestCardProps) {
   ];
 
   return (
-    <section className={`request request--${status}`} aria-label="Return load request">
+    <section className="request" aria-label="Return load request">
       <header className="request__header">
         <span className="request__title">Return load</span>
-        <span className={`request__status request__status--${status}`}>{statusLabel[status]}</span>
+        <span className={`request__status request__status--${status.tone}`}>{status.label}</span>
       </header>
       <dl className="request__rows">
         {rows.map((row) => (

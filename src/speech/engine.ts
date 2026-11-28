@@ -2,6 +2,7 @@ import type { Line } from '../data/types';
 import { listenOnce, type Heard, type InputLang } from './listener';
 import { recognitionConstructor } from './recognition';
 import { loadHindiVoice, speak, unlockSpeech, type SpeakResult } from './speaker';
+import { unlockAudio } from './ringtone';
 import { initialProblems, requestMicrophone, watchMicPermission, type Problem } from './support';
 
 export type Phone = 'driver' | 'owner';
@@ -90,9 +91,10 @@ class VoiceEngine {
     this.update({ log });
   }
 
-  /** Runs on the "Shuru karein" click: unlocks audio, asks for the mic, loads the Hindi voice. */
+  /** Runs on the "Shuru karein" click: unlocks speech and sound, asks for the mic, loads the Hindi voice. */
   async start(): Promise<void> {
     unlockSpeech();
+    unlockAudio();
     const hasRecognition = recognitionConstructor() !== null;
     const [micAllowed, voice] = await Promise.all([
       hasRecognition ? requestMicrophone() : Promise.resolve(true),

@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+import { canMove } from './machine';
+
+describe('story stages', () => {
+  it('follows the demo story in order', () => {
+    expect(canMove('idle', 'driver_reported')).toBe(true);
+    expect(canMove('driver_reported', 'ringing')).toBe(true);
+    expect(canMove('ringing', 'asking')).toBe(true);
+    expect(canMove('asking', 'readback')).toBe(true);
+    expect(canMove('readback', 'calling')).toBe(true);
+  });
+
+  it('never calls brokers without a readback', () => {
+    expect(canMove('asking', 'calling')).toBe(false);
+    expect(canMove('draft', 'calling')).toBe(false);
+    expect(canMove('ringing', 'calling')).toBe(false);
+  });
+
+  it('lets a correction after the readback go back to asking', () => {
+    expect(canMove('readback', 'asking')).toBe(true);
+  });
+
+  it('only rings after a driver report', () => {
+    expect(canMove('idle', 'ringing')).toBe(false);
+  });
+});

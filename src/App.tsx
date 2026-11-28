@@ -1,33 +1,22 @@
-import { useState } from 'react';
-import { demoTruck, owner } from './data/seed';
-import { begin, tapMic, typeReply } from './flow/demo';
+import { useState, type ReactNode } from 'react';
+import { owner } from './data/seed';
+import { answerCall, begin, declineCall, tapMic, typeReply } from './flow/demo';
+import { OWNER_TALKING } from './flow/machine';
 import { useSession } from './flow/session';
 import { voice, type Phone, type VoiceState } from './speech/engine';
 import { useVoice } from './speech/useVoice';
 import { Caption } from './ui/Caption';
 import { Conversation } from './ui/Conversation';
 import { DebugInput } from './ui/DebugInput';
+import { DriverTruckCard } from './ui/DriverTruckCard';
+import { FleetList } from './ui/FleetList';
+import { IncomingCall } from './ui/IncomingCall';
 import { LogoMark } from './ui/icons';
 import { MicButton } from './ui/MicButton';
 import { Notices } from './ui/Notices';
 import { PhoneFrame, type PhoneActivity } from './ui/PhoneFrame';
 import { RequestCard } from './ui/RequestCard';
 import { Toolbar } from './ui/Toolbar';
-
-const phones: { id: Phone; title: string; subtitle: string; hint: string }[] = [
-  {
-    id: 'driver',
-    title: `Driver · ${demoTruck.driver}`,
-    subtitle: demoTruck.number,
-    hint: 'Bolo dabaiye aur boliye',
-  },
-  {
-    id: 'owner',
-    title: `Owner · ${owner.name}`,
-    subtitle: `${owner.trucks.length} trucks`,
-    hint: 'Bolo dabaiye aur boliye',
-  },
-];
 
 function activityOf(state: VoiceState, phone: Phone): PhoneActivity {
   if (state.speaking === phone) return 'speaking';
@@ -36,16 +25,68 @@ function activityOf(state: VoiceState, phone: Phone): PhoneActivity {
 }
 
 export default function App() {
-  const state = useVoice();
-  const { request, requestStatus } = useSession();
+  const voiceState = useVoice();
+  const { stage, fleet, request } = useSession();
   const [starting, setStarting] = useState(false);
+  const truck = fleet[0];
+  const started = voiceState.started;
+  const ringing = stage === 'ringing';
 
   const start = async () => {
     setStarting(true);
     await voice.start();
     setStarting(false);
-    void begin();
+    begin();
   };
+
+  const column = (phone: Phone, title: string, subtitle: string, screen: ReactNode, showDock = true) => {
+    const activity = activityOf(voiceState, phone);
+    const entries = voiceState.log[phone];
+    const interim = voiceState.listening === phone ? voiceState.interim : '';
+    return (
+      <div className="phone-column">
+        <PhoneFrame
+          title={title}
+          subtitle={subtitle}
+          activity={activity}
+          ringing={phone === 'owner' && ringing}
+          dock={showDock && <MicButton activity={activity} disabled={!started} onTap={() => tapMic(phone)} />}
+        >
+          {screen}
+        </PhoneFrame>
+        <Caption latest={entries.at(-1)} interim={interim} />
+        {voice.debug && (
+          <DebugInput
+            label={`Type a reply for the ${phone} phone`}
+            disabled={!started || (phone === 'owner' && ringing)}
+            onSubmit={(text) => typeReply(phone, text)}
+          />
+        )}
+      </div>
+    );
+  };
+
+  const conversation = (phone: Phone, hint: string) => (
+    <Conversation
+      entries={voiceState.log[phone]}
+      interim={voiceState.listening === phone ? voiceState.interim : ''}
+      emptyHint={started ? hint : 'Shuru karein dabaiye'}
+    />
+  );
+
+  const ownerScreen = ringing ? (
+    <IncomingCall truck={truck} onAnswer={answerCall} onDecline={declineCall} />
+  ) : OWNER_TALKING.includes(stage) ? (
+    <>
+      <RequestCard request={request} stage={stage} />
+      {conversation('owner', '')}
+    </>
+  ) : (
+    <>
+      <FleetList fleet={fleet} />
+      {voiceState.log.owner.length > 0 && conversation('owner', '')}
+    </>
+  );
 
   return (
     <div className="app">
@@ -58,46 +99,26 @@ export default function App() {
       </header>
 
       <Toolbar
-        started={state.started}
+        started={started}
         starting={starting}
-        inputLang={state.inputLang}
+        inputLang={voiceState.inputLang}
         onStart={start}
         onLangChange={(lang) => voice.setInputLang(lang)}
       />
 
-      <Notices problems={state.problems} />
+      <Notices problems={voiceState.problems} />
 
       <main className="phones">
-        {phones.map((phone) => {
-          const activity = activityOf(state, phone.id);
-          const entries = state.log[phone.id];
-          const interim = state.listening === phone.id ? state.interim : '';
-          return (
-            <div key={phone.id} className="phone-column">
-              <PhoneFrame
-                title={phone.title}
-                subtitle={phone.subtitle}
-                activity={activity}
-                dock={<MicButton activity={activity} disabled={!state.started} onTap={() => tapMic(phone.id)} />}
-              >
-                {phone.id === 'owner' && entries.length > 0 && <RequestCard request={request} status={requestStatus} />}
-                <Conversation
-                  entries={entries}
-                  interim={interim}
-                  emptyHint={state.started ? phone.hint : 'Shuru karein dabaiye'}
-                />
-              </PhoneFrame>
-              <Caption latest={entries.at(-1)} interim={interim} />
-              {voice.debug && (
-                <DebugInput
-                  label={`Type a reply for the ${phone.id} phone`}
-                  disabled={!state.started}
-                  onSubmit={(text) => typeReply(phone.id, text)}
-                />
-              )}
-            </div>
-          );
-        })}
+        {column(
+          'driver',
+          `Driver · ${truck.driver}`,
+          `Drives for ${owner.name}`,
+          <>
+            <DriverTruckCard truck={truck} />
+            {conversation('driver', 'Gaadi khali hote hi Bolo dabaiye')}
+          </>,
+        )}
+        {column('owner', `Owner · ${owner.name}`, `Fleet owner, ${fleet.length} trucks`, ownerScreen, !ringing)}
       </main>
 
       <footer className="app__footer">Demo mode. All names, companies and prices are fictional.</footer>

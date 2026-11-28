@@ -1,5 +1,5 @@
 // Lines Sauda builds from live data: Devanagari for the voice, Roman Hinglish on screen, English subtitle.
-import type { Line, LoadRequest, Truck } from '../data/types';
+import type { Line, LoadRequest, Owner, Truck } from '../data/types';
 import { cityByName } from '../understand/cities';
 import { formatIndian, toHindiWords } from '../understand/numbers';
 import type { Concern, RequestField } from '../understand/request';
@@ -53,6 +53,24 @@ function truckNumberHi(number: string): string {
   if (!letters) return number;
   const pairs = serial.match(/\d{1,2}/g) ?? [];
   return `${letters.split('').join(' ')} ${toHindiWords(Number(district))}, ${pairs.map((p) => toHindiWords(Number(p))).join(' ')}`;
+}
+
+/** Driver side, once the report is understood: "Theek hai, Ramesh ji ko bata raha hoon." */
+export function tellingOwner(owner: Owner): Line {
+  return {
+    speak: `ठीक है, ${owner.nameHi} जी को बता रहा हूँ।`,
+    show: `Theek hai, ${owner.name} ji ko bata raha hoon.`,
+    en: `Okay, I'm letting ${owner.name} ji know.`,
+  };
+}
+
+/** Driver side, if he speaks again while the owner is handling it. */
+export function ownerAlreadyTold(owner: Owner): Line {
+  return {
+    speak: `${owner.nameHi} जी को बता दिया है। लोड मिलते ही बताऊँगा।`,
+    show: `${owner.name} ji ko bata diya hai. Load milte hi bataunga.`,
+    en: `${owner.name} ji has been told. I'll let you know as soon as there's a load.`,
+  };
 }
 
 export function offerSearch(truck: Truck): Line {

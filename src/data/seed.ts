@@ -3,6 +3,7 @@ import type { Broker, Owner } from './types';
 
 export const owner: Owner = {
   name: 'Ramesh',
+  nameHi: 'रमेश',
   trucks: [
     { number: 'MH31-4521', driver: 'Suresh', capacityTonnes: 20, city: 'Delhi', status: 'on_trip' },
     { number: 'MH31-7790', driver: 'Imran', capacityTonnes: 20, city: 'Pune', status: 'on_trip' },

@@ -75,7 +75,7 @@ export async function collectRequest(phone: Phone, truck: Truck, firstReply: str
   let request = session.get().request;
   let pending = firstReply;
   const checked = new Set<Concern['kind']>();
-  session.update({ requestStatus: 'collecting' });
+  session.moveTo('asking');
 
   for (let turn = 0; turn < MAX_TURNS; turn++) {
     if (pending) {
@@ -89,7 +89,7 @@ export async function collectRequest(phone: Phone, truck: Truck, firstReply: str
       if (parsed.unclearCity) {
         const field: CityField = parsed.unclearCity.field;
         const chosen = await settleCity(phone, parsed.unclearCity.options);
-        if (chosen === undefined) return stop();
+        if (chosen === undefined) return pause(phone);
         if (chosen) {
           request = { ...request, [field]: chosen };
           setRequest(request);
@@ -101,7 +101,7 @@ export async function collectRequest(phone: Phone, truck: Truck, firstReply: str
     const concern = findConcern(request, truck);
     if (concern && !checked.has(concern.kind)) {
       const reply = await ask(phone, checkConcern(concern));
-      if (reply === null) return stop();
+      if (reply === null) return pause(phone);
       request = settleConcern(concern, reply, request, truck);
       checked.add(concern.kind);
       setRequest(request);
@@ -111,10 +111,10 @@ export async function collectRequest(phone: Phone, truck: Truck, firstReply: str
     const missing = nextMissing(request);
     if (missing) {
       const reply = await ask(phone, askFor(missing));
-      if (reply === null) return stop();
+      if (reply === null) return pause(phone);
       if (!hasAnyField(parseRequest(reply, truck))) {
         const retry = await ask(phone, lines.notUnderstood);
-        if (retry === null) return stop();
+        if (retry === null) return pause(phone);
         pending = retry;
       } else {
         pending = reply;
@@ -122,26 +122,31 @@ export async function collectRequest(phone: Phone, truck: Truck, firstReply: str
       continue;
     }
 
+    session.moveTo('readback');
     const reply = await confirm(phone, readback(request), truck);
-    if (reply === null) return stop();
+    if (reply === null) return pause(phone);
     if (reply.answer === 'yes') {
-      session.update({ requestStatus: 'confirmed' });
+      session.moveTo('calling');
+      session.updateTruck({ status: 'searching' });
       await voice.say(phone, lines.searchStarting);
       return request;
     }
+    session.moveTo('asking');
     // "Nahi, 50 hazaar" carries its own correction; a bare "nahi" needs a follow-up question.
     if (hasAnyField(parseRequest(reply.text, truck))) {
       pending = reply.text;
       continue;
     }
     const change = await ask(phone, lines.askChange);
-    if (change === null) return stop();
+    if (change === null) return pause(phone);
     pending = change;
   }
-  return stop();
+  return pause(phone);
 }
 
-function stop(): null {
-  session.update({ requestStatus: 'idle' });
+/** The owner went quiet: keep what he said as a draft he can pick up by tapping the mic. */
+async function pause(phone: Phone): Promise<null> {
+  session.moveTo('draft');
+  await voice.say(phone, lines.draftSaved);
   return null;
 }

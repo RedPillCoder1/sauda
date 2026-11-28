@@ -23,6 +23,8 @@ export interface Truck {
 
 export interface Owner {
   name: string;
+  /** The name in Devanagari, for the Hindi voice. */
+  nameHi: string;
   trucks: Truck[];
 }
 
