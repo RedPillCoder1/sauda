@@ -21,11 +21,11 @@ const TRANSITIONS: Record<Stage, Stage[]> = {
   asking: ['readback', 'draft', 'declined'],
   readback: ['asking', 'calling', 'draft'],
   draft: ['asking', 'readback'],
-  declined: [],
+  declined: ['asking'], // the owner changes his mind: "haan, dhoondo"
   calling: ['offer', 'no_offers'],
   offer: ['booked', 'declined'],
   booked: [],
-  no_offers: ['calling'], // "floor kam karo" calls the brokers again
+  no_offers: ['calling', 'declined'], // "floor kam karo" asks again; anything else stops
 };
 
 export function canMove(from: Stage, to: Stage): boolean {

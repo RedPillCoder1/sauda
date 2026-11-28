@@ -30,6 +30,12 @@ describe('story stages', () => {
     expect(canMove('no_offers', 'calling')).toBe(true);
   });
 
+  it('lets an owner who said no change his mind, but never jump straight to booking', () => {
+    expect(canMove('declined', 'asking')).toBe(true);
+    expect(canMove('declined', 'booked')).toBe(false);
+    expect(canMove('declined', 'calling')).toBe(false);
+  });
+
   it('only rings after a driver report', () => {
     expect(canMove('idle', 'ringing')).toBe(false);
   });

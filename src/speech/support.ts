@@ -5,7 +5,7 @@ export type Problem = 'no_speech_api' | 'not_chrome' | 'mic_blocked' | 'offline'
 export function isChrome(): boolean {
   const ua = navigator.userAgent;
   const isBrave = 'brave' in navigator;
-  return /Chrome\//.test(ua) && !/Edg\/|OPR\/|SamsungBrowser\//.test(ua) && !isBrave;
+  return /Chrome\//.test(ua) && !/Edg(A|iOS)?\/|OPR\/|SamsungBrowser\//.test(ua) && !isBrave;
 }
 
 /** Problems we can see before the first click. */

@@ -33,6 +33,9 @@ const TYPES = {
 const recent = new Map();
 function allowed(address) {
   const now = Date.now();
+  if (recent.size > 5000) {
+    for (const [key, times] of recent) if (times.every((t) => now - t >= 60000)) recent.delete(key);
+  }
   const times = (recent.get(address) ?? []).filter((t) => now - t < 60000);
   if (times.length >= REQUESTS_PER_MINUTE) return false;
   times.push(now);
@@ -40,8 +43,18 @@ function allowed(address) {
   return true;
 }
 
+// Sent with every response. The microphone is allowed for this page only.
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'X-Frame-Options': 'DENY',
+  'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()',
+};
+
+class TooLarge extends Error {}
+
 function send(res, status, body) {
-  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.writeHead(status, { ...SECURITY_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(body));
 }
 
@@ -50,7 +63,7 @@ async function readJson(req) {
   const chunks = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) throw new Error('too large');
+    if (size > MAX_BODY_BYTES) throw new TooLarge('too large');
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -150,8 +163,14 @@ async function handleApi(req, res, path) {
   if (!handler || req.method !== 'POST') return send(res, 404, { error: 'not found' });
   if (!API_KEY) return send(res, 503, { error: 'key not set' });
   if (!allowed(req.socket.remoteAddress ?? '')) return send(res, 429, { error: 'too many requests' });
+  let body;
   try {
-    send(res, 200, await handler(await readJson(req)));
+    body = await readJson(req);
+  } catch (error) {
+    return send(res, error instanceof TooLarge ? 413 : 400, { error: error instanceof TooLarge ? 'too large' : 'bad request' });
+  }
+  try {
+    send(res, 200, await handler(body));
   } catch (error) {
     // The app falls back to demo behaviour on any failure, so a short reason is enough.
     send(res, 502, { error: error instanceof Error ? error.message : 'failed' });
@@ -177,8 +196,10 @@ async function serveFile(res, path) {
   }
   const type = TYPES[extname(file)] ?? 'application/octet-stream';
   const cache = file.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache';
-  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': cache });
-  createReadStream(file).pipe(res);
+  res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': type, 'Cache-Control': cache });
+  createReadStream(file)
+    .on('error', () => res.destroy())
+    .pipe(res);
 }
 
 createServer((req, res) => {

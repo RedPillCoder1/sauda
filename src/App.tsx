@@ -135,7 +135,7 @@ export default function App() {
           <LogoMark />
           <span className="brand__name">Sauda</span>
         </div>
-        <p className="app__tagline">Finds a truck its next load by phoning brokers for the owner, in Hindi.</p>
+        <p className="app__tagline">Finds a truck its next load from brokers and other owners, by voice, in Hindi.</p>
       </header>
 
       <Toolbar
@@ -188,7 +188,9 @@ export default function App() {
         {column('owner', `Owner · ${owner.name}`, `Fleet owner, ${fleet.length} trucks`, ownerScreen, !ringing)}
       </main>
 
-      <footer className="app__footer">Demo mode. All names, companies and prices are fictional.</footer>
+      <footer className="app__footer">
+        {liveState.on ? 'Live mode' : 'Demo mode'}. All names, companies and prices are fictional.
+      </footer>
     </div>
   );
 }

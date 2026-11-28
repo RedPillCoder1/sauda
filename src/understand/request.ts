@@ -39,8 +39,12 @@ function roleOf(tokens: string[], mention: CityMention): CityField | null {
   return null;
 }
 
-/** Reads one sentence from the owner. Only the fields actually said are returned. */
-export function parseRequest(text: string, truck: Truck, now = new Date()): ParsedRequest {
+/**
+ * Reads one sentence from the owner. Only the fields actually said are returned.
+ * `expecting` is the field Sauda just asked for: after "Kam se kam kitna bhaada?", a bare "45" or
+ * "pachpan" means thousands of rupees, the way owners say fares.
+ */
+export function parseRequest(text: string, truck: Truck, now = new Date(), expecting?: RequestField): ParsedRequest {
   const tokens = splitPlaceSuffixes(tokenize(text));
   const parsed: ParsedRequest = {};
   const used = new Set<number>();
@@ -56,8 +60,12 @@ export function parseRequest(text: string, truck: Truck, now = new Date()): Pars
     for (let i = span.start; i <= span.end; i++) used.add(i);
     if (TONNES.has(next)) {
       parsed.tonnes ??= span.value;
-    } else if (!CLOCK.has(next) && span.strong && span.value >= 100) {
+    } else if (CLOCK.has(next)) {
+      continue;
+    } else if (span.strong && span.value >= 100) {
       parsed.floorPrice ??= span.value;
+    } else if (expecting === 'floorPrice' && span.value >= 10 && span.value < 1000) {
+      parsed.floorPrice ??= Math.round(span.value * 1000);
     }
   }
 
@@ -118,9 +126,9 @@ export function mergeRequest(request: LoadRequest, parsed: ParsedRequest): LoadR
   };
 }
 
-/** The next thing Sauda still has to ask for, in the order it asks. */
+/** The next thing Sauda still has to ask for, in the order it asks. A route to where the truck already is counts as missing. */
 export function nextMissing(request: LoadRequest): RequestField | null {
-  if (!request.to) return 'to';
+  if (!request.to || request.to === request.from) return 'to';
   if (!request.readyBy) return 'readyBy';
   if (request.floorPrice === null) return 'floorPrice';
   return null;
@@ -128,15 +136,22 @@ export function nextMissing(request: LoadRequest): RequestField | null {
 
 export type Concern =
   | { kind: 'tonnes_over'; said: number; capacity: number }
-  | { kind: 'price_check'; said: number; alternative: number };
+  | { kind: 'price_check'; said: number; alternative: number }
+  | { kind: 'time_past'; said: Date; suggested: Date };
 
 /**
- * Numbers that are probably misheard: more tonnes than the truck carries, or a floor price
- * under half or over double the route's usual fare ("Pakka 4,500? Ya 45,000?").
+ * Things that are probably misheard or impossible: more tonnes than the truck carries, a ready-by
+ * time that has already passed, or a floor price under half or over double the route's usual fare
+ * ("Pakka 4,500? Ya 45,000?").
  */
-export function findConcern(request: LoadRequest, truck: Truck): Concern | null {
+export function findConcern(request: LoadRequest, truck: Truck, now = new Date()): Concern | null {
   if (request.tonnes !== null && request.tonnes > truck.capacityTonnes) {
     return { kind: 'tonnes_over', said: request.tonnes, capacity: truck.capacityTonnes };
+  }
+  if (request.readyBy && request.readyBy <= now) {
+    const suggested = new Date(request.readyBy);
+    while (suggested <= now) suggested.setDate(suggested.getDate() + 1);
+    return { kind: 'time_past', said: request.readyBy, suggested };
   }
   const average = routeAverage(request.from, request.to);
   const floor = request.floorPrice;

@@ -2,6 +2,7 @@
 // Nothing is booked without a clear yes.
 import { bestPartCombo, isBookable, isRedFlagged, rankOffers } from '../brokers/negotiate';
 import { lines } from '../data/lines';
+import { routeAverage } from '../data/seed';
 import type { Line, LoadRequest, Offer } from '../data/types';
 import { voice } from '../speech/engine';
 import { parseAmount } from '../understand/numbers';
@@ -58,6 +59,7 @@ async function put(proposal: Proposal, request: LoadRequest): Promise<Answer | n
 }
 
 export async function search(request: LoadRequest) {
+  session.update({ proposals: [], proposal: null });
   const offers = await runCalls(request);
   if (session.get().stage !== 'calling') return;
 
@@ -69,9 +71,19 @@ export async function search(request: LoadRequest) {
     return;
   }
 
+  session.update({ proposals });
   session.moveTo('offer');
-  for (let i = 0; i < proposals.length; i++) {
-    if (i > 0) {
+  await offerFrom(0, request, false);
+}
+
+/**
+ * Puts the offers to the owner one at a time, from `start`. Between offers Sauda asks
+ * "Agla offer sunaun?" (and before the first one too, when `askFirst` is set).
+ */
+async function offerFrom(start: number, request: LoadRequest, askFirst: boolean) {
+  const { proposals } = session.get();
+  for (let i = start; i < proposals.length; i++) {
+    if (i > start || askFirst) {
       const more = await confirm(lines.nextOffer);
       if (more !== 'yes') break;
     }
@@ -82,19 +94,28 @@ export async function search(request: LoadRequest) {
       return;
     }
   }
+  await endWithoutBooking();
+}
+
+/** No offer taken: the truck is still empty, and the owner can start again by saying so. */
+async function endWithoutBooking() {
   session.moveTo('declined');
   session.update({ proposal: null });
+  session.updateTruck({ status: 'empty' });
   await voice.say('owner', lines.noMoreOffers);
 }
 
-/** The owner speaks up while an offer is waiting: a clear yes books it. */
+/** The owner speaks up while an offer is waiting: a clear yes books it, a no moves to the next one. */
 export async function answerWaitingOffer(text: string, request: LoadRequest) {
-  const { proposal } = session.get();
+  const { proposal, proposals } = session.get();
   if (!proposal) return;
-  const answer = classifyYesNo(text);
-  if (answer === 'yes') await book(proposal, request);
-  else await voice.say('owner', answer === 'no' ? lines.noMoreOffers : lines.yesOrNo);
-  if (answer === 'no') session.moveTo('declined');
+  let answer = classifyYesNo(text);
+  if (answer === 'unclear') answer = (await confirm(lines.yesOrNo)) ?? 'unclear';
+  if (answer === 'yes') {
+    await book(proposal, request);
+  } else if (answer === 'no') {
+    await offerFrom(proposals.indexOf(proposal) + 1, request, true);
+  }
 }
 
 const LOWER_FLOOR = [
@@ -119,11 +140,17 @@ export async function answerNoOffers(reply: string, request: LoadRequest) {
   }
   const lower = amount !== null || hasAnyPhrase(tokens, LOWER_FLOOR) || classifyYesNo(reply) === 'yes';
   if (!lower) {
+    session.moveTo('declined');
+    session.updateTruck({ status: 'empty' });
     await voice.say('owner', lines.notSearching);
     return;
   }
+  // A spoken amount is used only if it really is lower and still sensible for the route
+  // (a misheard "4,500" must not become the floor); otherwise the floor drops by 5 percent.
   const current = request.floorPrice ?? 0;
-  const floor = amount !== null && amount < current ? amount : Math.floor((current * 0.95) / 500) * 500;
+  const average = routeAverage(request.from, request.to);
+  const sensible = amount !== null && amount < current && (average === null || amount >= average / 2);
+  const floor = sensible ? amount : Math.floor((current * 0.95) / 500) * 500;
   const lowered = { ...request, floorPrice: floor };
   session.update({ request: lowered, proposal: null, retryAt: null });
   if (!session.moveTo('calling')) return;

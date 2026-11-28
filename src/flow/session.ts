@@ -31,6 +31,8 @@ export interface Session {
   scenario: Scenario;
   calls: CallView[];
   proposal: Proposal | null;
+  /** Every offer worth putting to the owner, best first; `proposal` is the one being asked about. */
+  proposals: Proposal[];
   /** Tap options for a field that failed twice by voice. */
   choices: Choices | null;
   /** When Sauda will call the brokers again, after "baad mein try karo". */
@@ -47,6 +49,7 @@ const initial = (): Session => {
     scenario: 'normal',
     calls: [],
     proposal: null,
+    proposals: [],
     choices: null,
     retryAt: null,
     fleet,

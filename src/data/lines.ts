@@ -2,11 +2,6 @@ import type { Line } from './types';
 
 /** Fixed lines: Devanagari for the voice, Roman Hinglish on screen, English subtitle. */
 export const lines = {
-  greeting: {
-    speak: 'नमस्ते, मैं सौदा हूँ। बोलिए, मैं सुन रहा हूँ।',
-    show: 'Namaste, main Sauda hoon. Boliye, main sun raha hoon.',
-    en: 'Hello, I am Sauda. Go ahead, I am listening.',
-  },
   heard: {
     speak: 'ठीक है, मैंने सुन लिया।',
     show: 'Theek hai, maine sun liya.',
@@ -83,8 +78,8 @@ export const lines = {
     en: 'The load is already booked.',
   },
   searchStarting: {
-    speak: 'ठीक है, ब्रोकर्स को फ़ोन कर रहा हूँ।',
-    show: 'Theek hai, brokers ko phone kar raha hoon.',
-    en: 'Okay, calling the brokers now.',
+    speak: 'ठीक है, ब्रोकर्स और दूसरे मालिकों से पूछ रहा हूँ।',
+    show: 'Theek hai, brokers aur dusre maalikon se pooch raha hoon.',
+    en: 'Okay, asking brokers and other owners now.',
   },
 } satisfies Record<string, Line>;

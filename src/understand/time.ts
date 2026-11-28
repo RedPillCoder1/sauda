@@ -23,11 +23,13 @@ const BAJE = keySet(['baje', 'bje', 'बजे', 'oclock', 'vajta', 'वाज�
 const AM = keySet(['am']);
 const PM = keySet(['pm']);
 
+/** The last word from the table in the sentence, so a correction ("aaj nahi, kal") wins. */
 function lookup<T>(tokens: string[], table: [string[], T][]): { value: T; index: number } | null {
-  for (const [words, value] of table) {
-    const keys = keySet(words);
-    const index = tokens.findIndex((t) => keys.has(keyOf(t)));
-    if (index !== -1) return { value, index };
+  const tables = table.map(([words, value]) => ({ keys: keySet(words), value }));
+  for (let index = tokens.length - 1; index >= 0; index--) {
+    const key = keyOf(tokens[index]);
+    const match = tables.find((t) => t.keys.has(key));
+    if (match) return { value: match.value, index };
   }
   return null;
 }

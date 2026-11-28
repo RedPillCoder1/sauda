@@ -7,7 +7,7 @@ import { startRinging, stopRinging } from '../speech/ringtone';
 import { parseDriverReport } from '../understand/driver';
 import { hasAnyField, parseRequest, requestFor } from '../understand/request';
 import { classifyYesNo } from '../understand/yesNo';
-import { offerSearch, ownerAlreadyTold, tellingOwner } from './phrases';
+import { bookedForDriver, offerSearch, ownerAlreadyTold, ownerSaidNo, tellingOwner } from './phrases';
 import { cancelCalls } from './calls';
 import { collectRequest } from './requestDialog';
 import { answerNoOffers, answerWaitingOffer, search } from './search';
@@ -96,7 +96,10 @@ async function respond(phone: Phone, heard: Heard) {
   const { stage } = session.get();
 
   if (phone === 'driver') {
+    const { proposal, request } = session.get();
     if (stage === 'idle') await driverReport(heard.text);
+    else if (stage === 'booked' && proposal) await voice.say('driver', bookedForDriver(proposal, request.to));
+    else if (stage === 'declined') await voice.say('driver', ownerSaidNo(owner));
     else await voice.say('driver', ownerAlreadyTold(owner));
     return;
   }
@@ -111,6 +114,11 @@ async function respond(phone: Phone, heard: Heard) {
     await voice.say('owner', lines.alreadyBooked);
   } else if (stage === 'calling') {
     await voice.say('owner', lines.heard);
+  } else if (stage === 'declined') {
+    // He said no earlier; a yes or any detail of a load starts again from what he already said.
+    const wantsLoad = classifyYesNo(heard.text) === 'yes' || hasAnyField(parseRequest(heard.text, session.truck()));
+    if (wantsLoad) await requestThenSearch(heard.text);
+    else await voice.say('owner', lines.notSearching);
   } else if (stage === 'idle' || stage === 'driver_reported') {
     await voice.say('owner', lines.noTruckEmpty);
   }
@@ -149,7 +157,8 @@ export function declineCall() {
 export function tapMic(phone: Phone) {
   const { speaking, listening } = voice.getSnapshot();
   if (speaking) {
-    // Cutting Sauda off moves straight to listening on the phone it was speaking on.
+    // Cutting Sauda off: the running conversation goes on to its next question at once. If nothing
+    // is running, this phone starts listening.
     voice.interrupt();
     if (!busy) void turn(phone);
     return;

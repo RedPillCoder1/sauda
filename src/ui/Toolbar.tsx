@@ -8,7 +8,7 @@ interface ToolbarProps {
   starting: boolean;
   inputLang: InputLang;
   scenario: Scenario;
-  /** The market can't change once brokers are being called. */
+  /** The market can't change once brokers are being asked. */
   scenarioLocked: boolean;
   onStart: () => void;
   onLangChange: (lang: InputLang) => void;

@@ -20,16 +20,24 @@ const NEGATIVE = [
 ];
 
 const POSITIVE = [
-  'haan', 'han', 'ha', 'haanji', 'hanji', 'ji haan', 'हां', 'हाँ', 'हांजी', 'जी हां', 'ji', 'जी',
-  'theek hai', 'thik hai', 'theek', 'ठीक है', 'ठीक', 'ok', 'okay', 'ओके', 'yes', 'yeah',
+  'haan', 'han', 'haanji', 'hanji', 'ji haan', 'हां', 'हाँ', 'हांजी', 'जी हां',
+  'theek hai', 'thik hai', 'ठीक है', 'ok', 'okay', 'ओके', 'yes', 'yeah',
   'book karo', 'book kar do', 'बुक करो', 'बुक कर दो', 'kar do', 'कर दो', 'kar dijiye', 'कर दीजिए',
   'chalega', 'चलेगा', 'shuru karo', 'शुरू करो', 'dhoondho', 'dhundho', 'ढूंढो', 'bilkul', 'बिल्कुल',
-  'zaroor', 'जरूर', 'chalo', 'चलो', 'pakka', 'पक्का', 'sahi hai', 'सही है',
-  'chalel', 'चालेल', 'barobar', 'बरोबर', 'book kara', 'बुक करा', 'kara', 'करा', 'book it', 'go ahead',
+  'zaroor', 'जरूर', 'sahi hai', 'सही है',
+  'chalel', 'चालेल', 'barobar', 'बरोबर', 'book kara', 'बुक करा', 'book it', 'go ahead',
 ];
 
-// Marathi "ho" means yes, but it is also part of Hindi "ho gaya", so it only counts on its own.
-const SHORT_POSITIVE = ['ho', 'हो'];
+// Words that mean yes only when they are the whole reply. In a longer sentence they are filler or
+// something else: Marathi "ho" is also Hindi "ho gaya", "ji" is politeness, "chalo dekhte hain" means
+// "let's see", and "pakka?" is a question.
+const SHORT_POSITIVE = ['ho', 'हो', 'ji', 'जी', 'ha', 'theek', 'ठीक', 'chalo', 'चलो', 'pakka', 'पक्का', 'kara', 'करा'];
+
+// Signs the owner is still thinking or asking something back. A yes with any of these is not a yes.
+const HESITANT = [
+  'soch', 'sochna', 'sochta', 'sochte', 'sochenge', 'dekhte', 'dekhenge', 'dekh lete', 'dekhta', 'shayad', 'maybe',
+  'kya', 'kyon', 'kaise', 'baad mein', 'सोच', 'सोचना', 'देखते', 'देखेंगे', 'शायद', 'क्या', 'क्यों', 'बाद में',
+];
 
 /**
  * Classifies a reply to a yes/no question. Anything mixed or unknown is "unclear",
@@ -41,7 +49,8 @@ export function classifyYesNo(text: string): Answer {
   if (hasAnyPhrase(tokens, CLEAR_NO)) return 'no';
   const negative = hasAnyPhrase(tokens, NEGATIVE);
   const positive = hasAnyPhrase(tokens, POSITIVE) || (tokens.length <= 2 && hasAnyPhrase(tokens, SHORT_POSITIVE));
+  const asking = text.trim().endsWith('?') || hasAnyPhrase(tokens, HESITANT);
   if (negative && !positive) return 'no';
-  if (positive && !negative) return 'yes';
+  if (positive && !negative && !asking) return 'yes';
   return 'unclear';
 }

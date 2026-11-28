@@ -19,7 +19,7 @@ export function ProposalBanner({ stage, proposal, retryAt }: ProposalBannerProps
       <section className="proposal proposal--empty">
         <span className="proposal__label">No load found</span>
         <span className="proposal__detail">
-          {retryAt ? `Sauda will call the brokers again at ${time(retryAt)}.` : 'None of the brokers had a load on this route.'}
+          {retryAt ? `Sauda will ask again at ${time(retryAt)}.` : 'Nobody in the network or on the phone had a load on this route.'}
         </span>
       </section>
     );

@@ -49,12 +49,19 @@ export function describeTime(date: Date, now = new Date()) {
 
 const cityHi = (name: string | null) => (name ? (cityByName(name)?.hi ?? name) : '');
 
+/** How the Latin letters of a number plate are said in Hindi. */
+const LETTER_NAMES: Record<string, string> = {
+  A: 'ए', B: 'बी', C: 'सी', D: 'डी', E: 'ई', F: 'एफ़', G: 'जी', H: 'एच', I: 'आई', J: 'जे', K: 'के', L: 'एल', M: 'एम',
+  N: 'एन', O: 'ओ', P: 'पी', Q: 'क्यू', R: 'आर', S: 'एस', T: 'टी', U: 'यू', V: 'वी', W: 'डब्ल्यू', X: 'एक्स', Y: 'वाई', Z: 'ज़ेड',
+};
+
 /** Reads a truck number the way people say it: "MH31-4521" as "एम एच इकतीस, पैंतालीस इक्कीस". */
-function truckNumberHi(number: string): string {
+export function truckNumberHi(number: string): string {
   const [, letters, district, serial] = /^([A-Z]+)(\d+)-(\d+)$/.exec(number) ?? [];
   if (!letters) return number;
   const pairs = serial.match(/\d{1,2}/g) ?? [];
-  return `${letters.split('').join(' ')} ${toHindiWords(Number(district))}, ${pairs.map((p) => toHindiWords(Number(p))).join(' ')}`;
+  const spelled = letters.split('').map((l) => LETTER_NAMES[l] ?? l).join(' ');
+  return `${spelled} ${toHindiWords(Number(district))}, ${pairs.map((p) => toHindiWords(Number(p))).join(' ')}`;
 }
 
 /** Driver side, once the report is understood: "Theek hai, Ramesh ji ko bata raha hoon." */
@@ -63,6 +70,15 @@ export function tellingOwner(owner: Owner): Line {
     speak: `ठीक है, ${owner.nameHi} जी को बता रहा हूँ।`,
     show: `Theek hai, ${owner.name} ji ko bata raha hoon.`,
     en: `Okay, I'm letting ${owner.name} ji know.`,
+  };
+}
+
+/** Driver side, if the owner said no to looking for a load right now. */
+export function ownerSaidNo(owner: Owner): Line {
+  return {
+    speak: `${owner.nameHi} जी ने अभी लोड के लिए मना किया है। उनसे बात कर लीजिए।`,
+    show: `${owner.name} ji ne abhi load ke liye mana kiya hai. Unse baat kar lijiye.`,
+    en: `${owner.name} ji has said no to a load for now. Please check with him.`,
   };
 }
 
@@ -117,6 +133,14 @@ export function chooseCity([a, b]: [string, string]): Line {
 }
 
 export function checkConcern(concern: Concern): Line {
+  if (concern.kind === 'time_past') {
+    const time = describeTime(concern.suggested);
+    return {
+      speak: `यह टाइम निकल गया है। ${time.hi} तक रखूँ?`,
+      show: `Yeh time nikal gaya hai. ${capitalize(time.show)} tak rakhun?`,
+      en: `That time has already passed. Make it by ${time.en}?`,
+    };
+  }
   if (concern.kind === 'tonnes_over') {
     const cap = concern.capacity;
     return {
@@ -201,8 +225,8 @@ export function bookedForDriver(proposal: Proposal, to: string | null): Line {
 
 export function floorLowered(floor: number): Line {
   return {
-    speak: `ठीक है, फ़्लोर ${toHindiWords(floor)} कर दिया। फिर से ब्रोकर्स को फ़ोन कर रहा हूँ।`,
-    show: `Theek hai, floor ${formatIndian(floor)} kar diya. Phir se brokers ko phone kar raha hoon.`,
-    en: `Okay, the floor is now Rs ${formatIndian(floor)}. Calling the brokers again.`,
+    speak: `ठीक है, फ़्लोर ${toHindiWords(floor)} कर दिया। फिर से पूछ रहा हूँ।`,
+    show: `Theek hai, floor ${formatIndian(floor)} kar diya. Phir se pooch raha hoon.`,
+    en: `Okay, the floor is now Rs ${formatIndian(floor)}. Asking again.`,
   };
 }
