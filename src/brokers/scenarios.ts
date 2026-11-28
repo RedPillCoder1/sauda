@@ -24,6 +24,7 @@ const setups: Record<Scenario, Record<string, BrokerSetup>> = {
     bharat: { offerRange: { min: 40000, max: 40500 } },
     jaimata: { offerRange: { min: 58000, max: 59000 } },
     kapoor: { offerRange: { min: 42000, max: 43000 }, vague: true },
+    patil: { offerRange: { min: 41500, max: 41500 } },
   },
   no_offers: Object.fromEntries(brokers.map((b) => [b.id, { available: false }])),
 };

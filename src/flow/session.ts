@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { owner } from '../data/seed';
 import type { CallLine } from '../brokers/script';
-import type { LoadRequest, Offer, Scenario, Truck } from '../data/types';
+import type { Channel, LoadRequest, Offer, Scenario, Truck } from '../data/types';
 import { requestFor } from '../understand/request';
 import type { Choices } from './choices';
 import { canMove, type Stage } from './machine';
@@ -12,6 +12,10 @@ export type CallStatus = 'ringing' | 'talking' | 'done';
 export interface CallView {
   brokerId: string;
   wave: 1 | 2;
+  /** In the app (Sauda network) or a phone call. */
+  channel: Channel;
+  /** Estimated cost in rupees once the call ends: 0 in the app. */
+  cost: number;
   status: CallStatus;
   /** Lines revealed so far. */
   lines: CallLine[];

@@ -22,8 +22,8 @@ const flagLabels: Record<OfferFlag, string> = {
 
 function statusOf(call: CallView): { label: string; tone: string } {
   if (call.confirmed) return { label: 'Booked', tone: 'booked' };
-  if (call.status === 'ringing') return { label: 'Ringing', tone: 'ringing' };
-  if (call.status === 'talking') return { label: 'On call', tone: 'talking' };
+  if (call.status === 'ringing') return { label: call.channel === 'app' ? 'Sending' : 'Ringing', tone: 'ringing' };
+  if (call.status === 'talking') return { label: call.channel === 'app' ? 'In app' : 'On call', tone: 'talking' };
   const offer = call.offer;
   if (!offer) return { label: 'No load', tone: 'muted' };
   if (offer.flags.includes('unclear')) return { label: 'No firm rate', tone: 'warn' };
@@ -65,7 +65,11 @@ function CallCard({ call, proposed, rank }: { call: CallView; proposed: boolean;
       <div className="callcard__top">
         {rank !== null && <span className="callcard__rank">{rank}</span>}
         <span className="callcard__name">{broker.name}</span>
-        {broker.trusted && <span className="callcard__trusted">Trusted</span>}
+        {broker.kind === 'owner' ? (
+          <span className="callcard__kind">Owner</span>
+        ) : (
+          broker.trusted && <span className="callcard__trusted">Trusted</span>
+        )}
         <span className={`callcard__status callcard__status--${status.tone}`}>{status.label}</span>
       </div>
       {offer && (
@@ -90,12 +94,41 @@ function CallCard({ call, proposed, rank }: { call: CallView; proposed: boolean;
           <PriceTrail prices={live} />
         </div>
       )}
+      <div className="callcard__channel">
+        <span className={`channel channel--${call.channel}`}>{call.channel === 'app' ? 'On Sauda' : 'Phone call'}</span>
+        {call.status === 'done' && (
+          <span className="callcard__cost">{call.channel === 'app' ? 'Free, in app' : `About ₹${call.cost}`}</span>
+        )}
+      </div>
       {last && !call.confirmed && (
         <p key={call.lines.length} className="callcard__line">
           <span className="callcard__who">{last.who === 'sauda' ? 'Sauda' : broker.name.split(' ')[0]}:</span> {last.line.show}
         </p>
       )}
     </li>
+  );
+}
+
+/** "4 in app, ₹0 · 3 phone calls, about ₹14": what reaching everyone cost. */
+function CostSummary({ calls }: { calls: CallView[] }) {
+  const app = calls.filter((c) => c.channel === 'app');
+  const phone = calls.filter((c) => c.channel === 'phone');
+  const phoneCost = phone.reduce((sum, c) => sum + c.cost, 0);
+  return (
+    <div className="board__costs">
+      <span>
+        <strong>{app.length}</strong> in app, ₹0
+      </span>
+      <span>
+        {phone.length === 0 ? (
+          'No phone calls needed'
+        ) : (
+          <>
+            <strong>{phone.length}</strong> phone {phone.length === 1 ? 'call' : 'calls'}, about ₹{phoneCost}
+          </>
+        )}
+      </span>
+    </div>
   );
 }
 
@@ -106,6 +139,7 @@ export function CallBoard({ calls, ranked, proposed }: CallBoardProps) {
     const sorted = [...calls].sort((a, b) => position(a) - position(b));
     return (
       <section className="board" aria-label="Broker offers">
+        <CostSummary calls={calls} />
         <h2 className="board__title">Offers, best first</h2>
         <ul className="board__list">
           {sorted.map((call) => (
@@ -129,7 +163,9 @@ export function CallBoard({ calls, ranked, proposed }: CallBoardProps) {
         if (group.length === 0) return null;
         return (
           <div key={wave}>
-            <h2 className="board__title">{wave === 1 ? `Calling ${group.length} trusted brokers` : `Calling ${group.length} more brokers`}</h2>
+            <h2 className="board__title">
+              {wave === 1 ? `Sauda network: ${group.length} in app` : `Not on Sauda: phoning ${group.length}`}
+            </h2>
             <ul className="board__list">
               {group.map((call) => (
                 <CallCard key={call.brokerId} call={call} proposed={false} rank={null} />

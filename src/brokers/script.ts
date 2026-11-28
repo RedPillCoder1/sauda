@@ -142,11 +142,21 @@ export function buildCall(broker: BrokerToday, ctx: CallContext): CallScript {
   }
 
   lines.push(
-    hear({
-      speak: `हाँ, ${hi(broker.pickup)} से लोड है। ${words(opening)} दूँगा, ${time.hi} लोडिंग।`,
-      show: `Haan, ${broker.pickup} se load hai. ${rs(opening)} dunga, ${time.show} loading.`,
-      en: `Yes, there's a load from ${broker.pickup}. I'll pay Rs ${rs(opening)}, loading at ${time.en}.`,
-    }, opening),
+    hear(
+      broker.kind === 'owner'
+        ? {
+            // Another owner passing on work from his own contract, not a broker's load.
+            speak: `हाँ, मेरे कॉन्ट्रैक्ट का एक एक्स्ट्रा लोड है, ${hi(broker.pickup)} से। ${words(opening)} दूँगा, ${time.hi} लोडिंग।`,
+            show: `Haan, mere contract ka ek extra load hai, ${broker.pickup} se. ${rs(opening)} dunga, ${time.show} loading.`,
+            en: `Yes, I have an extra load from my own contract, from ${broker.pickup}. I'll pay Rs ${rs(opening)}, loading at ${time.en}.`,
+          }
+        : {
+            speak: `हाँ, ${hi(broker.pickup)} से लोड है। ${words(opening)} दूँगा, ${time.hi} लोडिंग।`,
+            show: `Haan, ${broker.pickup} se load hai. ${rs(opening)} dunga, ${time.show} loading.`,
+            en: `Yes, there's a load from ${broker.pickup}. I'll pay Rs ${rs(opening)}, loading at ${time.en}.`,
+          },
+      opening,
+    ),
   );
 
   const target = counterTarget(Math.max(ctx.bestSoFar ?? opening, opening));

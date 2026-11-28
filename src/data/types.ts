@@ -53,9 +53,20 @@ export interface PartLoad {
   detourKm: number;
 }
 
+/** Who is on the other end: a load broker, or another fleet owner with an overflow load. */
+export type PartyKind = 'broker' | 'owner';
+
+/**
+ * How Sauda reaches them. On the Sauda network the request goes to their app and is answered
+ * in seconds at no cost; everyone else still gets a phone call, so it works from day one.
+ */
+export type Channel = 'app' | 'phone';
+
 export interface Broker {
   id: string;
   name: string;
+  kind: PartyKind;
+  channel: Channel;
   /** The name in Devanagari, for the Hindi voice. */
   nameHi: string;
   city: string;

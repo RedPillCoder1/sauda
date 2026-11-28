@@ -27,6 +27,8 @@ export function routeAverage(from: string | null, to: string | null): number | n
 export const brokers: Broker[] = [
   {
     id: 'sharma',
+    kind: 'broker',
+    channel: 'app',
     name: 'Sharma Roadlines',
     nameHi: 'शर्मा रोडलाइंस',
     city: 'Okhla',
@@ -40,6 +42,8 @@ export const brokers: Broker[] = [
   },
   {
     id: 'bharat',
+    kind: 'broker',
+    channel: 'app',
     name: 'Bharat Cargo Movers',
     nameHi: 'भारत कार्गो मूवर्स',
     city: 'Gurugram',
@@ -53,6 +57,8 @@ export const brokers: Broker[] = [
   },
   {
     id: 'jaimata',
+    kind: 'broker',
+    channel: 'app',
     name: 'Jai Mata Transport',
     nameHi: 'जय माता ट्रांसपोर्ट',
     city: 'Ghaziabad',
@@ -66,6 +72,8 @@ export const brokers: Broker[] = [
   },
   {
     id: 'singh',
+    kind: 'broker',
+    channel: 'phone',
     name: 'Singh Logistics',
     nameHi: 'सिंह लॉजिस्टिक्स',
     city: 'Faridabad',
@@ -79,6 +87,8 @@ export const brokers: Broker[] = [
   },
   {
     id: 'noida',
+    kind: 'broker',
+    channel: 'phone',
     name: 'Noida Goods Carriers',
     nameHi: 'नोएडा गुड्स कैरियर्स',
     city: 'Noida',
@@ -92,6 +102,8 @@ export const brokers: Broker[] = [
   },
   {
     id: 'kapoor',
+    kind: 'broker',
+    channel: 'phone',
     name: 'Kapoor Freight',
     nameHi: 'कपूर फ्रेट',
     city: 'Sonipat',
@@ -101,6 +113,22 @@ export const brokers: Broker[] = [
     offerRange: { min: 43000, max: 44000 },
     pickup: 'Sonipat',
     loadingHour: 14,
+    partLoads: [],
+  },
+  {
+    // Another fleet owner on the network, passing on an overflow load from his own contract.
+    id: 'patil',
+    kind: 'owner',
+    channel: 'app',
+    name: 'Patil Transport',
+    nameHi: 'पाटिल ट्रांसपोर्ट',
+    city: 'Narela',
+    language: 'hi',
+    trusted: true,
+    style: 'quick',
+    offerRange: { min: 47000, max: 47000 },
+    pickup: 'Narela',
+    loadingHour: 7,
     partLoads: [],
   },
 ];

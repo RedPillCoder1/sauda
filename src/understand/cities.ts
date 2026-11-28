@@ -82,6 +82,7 @@ export const cities: City[] = [
   { name: 'Kundli', hi: 'कुंडली' },
   { name: 'Bahadurgarh', hi: 'बहादुरगढ़' },
   { name: 'Manesar', hi: 'मानेसर' },
+  { name: 'Narela', hi: 'नरेला' },
 ];
 
 // Everyday words that sit close to a city name ("pata" and Patna, "kal" and Kota)

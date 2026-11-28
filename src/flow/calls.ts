@@ -1,17 +1,16 @@
-// Runs the broker calls in demo mode: wave 1 is three trusted brokers in parallel; wave 2 calls the
-// rest only if nothing meets the floor after wave 1, or after 60 seconds. Lines appear every 2 seconds.
+// Runs the requests in demo mode. Wave 1 goes in parallel to everyone on the Sauda network, in the app.
+// Wave 2 phones the brokers who aren't on Sauda, only if nothing meets the floor after wave 1, or after
+// 60 seconds. App replies appear every 1.2 seconds, phone lines every 2.
+import { callCost, CONNECT_MS, LINE_INTERVAL_MS, planWaves } from '../brokers/channels';
 import { isBookable, isRedFlagged } from '../brokers/negotiate';
 import { brokerIn } from '../brokers/scenarios';
 import { buildCall, openingPrice, type CallLine, type CallScript } from '../brokers/script';
 import { brokers, owner, routeAverage } from '../data/seed';
-import type { Broker, Line, LoadRequest, Offer } from '../data/types';
+import type { Broker, Channel, Line, LoadRequest, Offer } from '../data/types';
 import { live, varyBrokerLines } from '../live/live';
 import { session, type CallView } from './session';
 
-const LINE_EVERY_MS = 2000;
-const RING_MS = 1200;
 const WAVE_TWO_AFTER_MS = 60000;
-const WAVE_ONE_SIZE = 3;
 
 /** Each run gets a number; a reset bumps it, and an older run stops at its next step. */
 let currentRun = 0;
@@ -54,7 +53,8 @@ function bestClean(offers: (Offer | null)[]): number | null {
 }
 
 async function runWave(wave: 1 | 2, group: Broker[], request: LoadRequest, earlier: Offer[], run: number): Promise<Offer[]> {
-  if (run !== currentRun) return [];
+  if (run !== currentRun || group.length === 0) return [];
+  const channel: Channel = wave === 1 ? 'app' : 'phone';
   const scenario = session.get().scenario;
   const today = group.map((b) => brokerIn(scenario, b));
   const average = routeAverage(request.from, request.to);
@@ -98,10 +98,12 @@ async function runWave(wave: 1 | 2, group: Broker[], request: LoadRequest, earli
   session.update({
     calls: [
       ...session.get().calls,
-      ...scripts.map((s): CallView => ({ brokerId: s.brokerId, wave, status: 'ringing', lines: [], offer: null, confirmed: false })),
+      ...scripts.map(
+        (s): CallView => ({ brokerId: s.brokerId, wave, channel, cost: 0, status: 'ringing', lines: [], offer: null, confirmed: false }),
+      ),
     ],
   });
-  await sleep(RING_MS);
+  await sleep(CONNECT_MS[channel]);
 
   const longest = Math.max(...scripts.map((s) => s.lines.length));
   for (let step = 0; step < longest; step++) {
@@ -110,9 +112,11 @@ async function runWave(wave: 1 | 2, group: Broker[], request: LoadRequest, earli
       if (step < script.lines.length) {
         patchCall(script.brokerId, { status: 'talking', lines: linesUpTo(script, step) });
       }
-      if (step === script.lines.length - 1) patchCall(script.brokerId, { status: 'done', offer: script.offer });
+      if (step === script.lines.length - 1) {
+        patchCall(script.brokerId, { status: 'done', offer: script.offer, cost: callCost(channel, script.lines.length) });
+      }
     }
-    await sleep(LINE_EVERY_MS);
+    await sleep(LINE_INTERVAL_MS[channel]);
   }
   return scripts.map((s) => s.offer).filter((o): o is Offer => o !== null);
 }
@@ -121,9 +125,7 @@ async function runWave(wave: 1 | 2, group: Broker[], request: LoadRequest, earli
 export async function runCalls(request: LoadRequest): Promise<Offer[]> {
   const run = ++currentRun;
   session.update({ calls: [] });
-  const trusted = brokers.filter((b) => b.trusted);
-  const waveOne = trusted.slice(0, WAVE_ONE_SIZE);
-  const waveTwo = brokers.filter((b) => !waveOne.includes(b));
+  const [waveOne, waveTwo] = planWaves(brokers);
 
   let waveOneDone = false;
   const first = runWave(1, waveOne, request, [], run).then((offers) => {
