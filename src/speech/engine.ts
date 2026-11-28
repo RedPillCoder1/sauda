@@ -31,6 +31,16 @@ const DEBUG_WINDOW_MS = 60000;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function waitOrAbort(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener('abort', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
 /**
  * One place that owns the microphone and the speaker for both phones.
  * Only one phone listens at a time, and the mic is never open while Sauda speaks.
@@ -129,17 +139,19 @@ class VoiceEngine {
     const spoken = (async (): Promise<Heard> => {
       await wait(ECHO_GAP_MS);
       if (control.signal.aborted) return { kind: 'cancelled' };
-      if (!recognitionConstructor()) {
-        // No speech recognition: only a typed reply (debug mode) can answer.
-        await wait(this.debug ? DEBUG_WINDOW_MS : windowMs);
-        return control.signal.aborted ? { kind: 'cancelled' } : { kind: 'silence' };
+      if (recognitionConstructor()) {
+        const heard = await listenOnce({
+          lang: this.state.inputLang,
+          windowMs: this.debug ? Math.max(windowMs, DEBUG_WINDOW_MS) : windowMs,
+          onInterim: (interim) => this.update({ interim }),
+          signal: control.signal,
+        });
+        if (!this.debug || heard.kind === 'speech' || heard.kind === 'cancelled') return heard;
+        if (heard.kind === 'error' && heard.reason !== 'unsupported') this.setProblem(heard.reason, true);
       }
-      return listenOnce({
-        lang: this.state.inputLang,
-        windowMs: this.debug ? Math.max(windowMs, DEBUG_WINDOW_MS) : windowMs,
-        onInterim: (interim) => this.update({ interim }),
-        signal: control.signal,
-      });
+      // Recognition is missing or failed: in debug mode a typed reply can still answer.
+      await waitOrAbort(this.debug ? DEBUG_WINDOW_MS : windowMs, control.signal);
+      return control.signal.aborted ? { kind: 'cancelled' } : { kind: 'silence' };
     })();
 
     return Promise.race([spoken, typed]).then((heard) => {

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { demoTruck, owner } from './data/seed';
-import { greet, tapMic, typeReply } from './flow/voiceCheck';
+import { begin, tapMic, typeReply } from './flow/demo';
+import { useSession } from './flow/session';
 import { voice, type Phone, type VoiceState } from './speech/engine';
 import { useVoice } from './speech/useVoice';
 import { Caption } from './ui/Caption';
@@ -10,6 +11,7 @@ import { LogoMark } from './ui/icons';
 import { MicButton } from './ui/MicButton';
 import { Notices } from './ui/Notices';
 import { PhoneFrame, type PhoneActivity } from './ui/PhoneFrame';
+import { RequestCard } from './ui/RequestCard';
 import { Toolbar } from './ui/Toolbar';
 
 const phones: { id: Phone; title: string; subtitle: string; hint: string }[] = [
@@ -35,13 +37,14 @@ function activityOf(state: VoiceState, phone: Phone): PhoneActivity {
 
 export default function App() {
   const state = useVoice();
+  const { request, requestStatus } = useSession();
   const [starting, setStarting] = useState(false);
 
   const start = async () => {
     setStarting(true);
     await voice.start();
     setStarting(false);
-    void greet();
+    void begin();
   };
 
   return (
@@ -77,6 +80,7 @@ export default function App() {
                 activity={activity}
                 dock={<MicButton activity={activity} disabled={!state.started} onTap={() => tapMic(phone.id)} />}
               >
+                {phone.id === 'owner' && entries.length > 0 && <RequestCard request={request} status={requestStatus} />}
                 <Conversation
                   entries={entries}
                   interim={interim}

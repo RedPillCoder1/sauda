@@ -1,0 +1,113 @@
+// Lines Sauda builds from live data: Devanagari for the voice, Roman Hinglish on screen, English subtitle.
+import type { Line, LoadRequest, Truck } from '../data/types';
+import { cityByName } from '../understand/cities';
+import { formatIndian, toHindiWords } from '../understand/numbers';
+import type { Concern, RequestField } from '../understand/request';
+
+const DAY_NAMES = [
+  { hi: 'आज', show: 'aaj', en: 'today' },
+  { hi: 'कल', show: 'kal', en: 'tomorrow' },
+  { hi: 'परसों', show: 'parso', en: 'the day after tomorrow' },
+];
+
+const PART_NAMES = {
+  subah: { hi: 'सुबह', show: 'subah' },
+  dopahar: { hi: 'दोपहर', show: 'dopahar' },
+  shaam: { hi: 'शाम', show: 'shaam' },
+  raat: { hi: 'रात', show: 'raat' },
+};
+
+function partOfDay(hour: number) {
+  if (hour >= 4 && hour < 12) return PART_NAMES.subah;
+  if (hour >= 12 && hour < 17) return PART_NAMES.dopahar;
+  if (hour >= 17 && hour < 20) return PART_NAMES.shaam;
+  return PART_NAMES.raat;
+}
+
+const hour12 = (hour: number) => hour % 12 || 12;
+
+/** "kal subah 8 baje", with the Devanagari and English versions alongside. */
+export function describeTime(date: Date, now = new Date()) {
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const dayOffset = Math.round((new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() - startOfToday.getTime()) / 86400000);
+  const hour = date.getHours();
+  const part = partOfDay(hour);
+  const day = DAY_NAMES[dayOffset] ?? {
+    hi: `${toHindiWords(date.getDate())} तारीख`,
+    show: `${date.getDate()} tareekh`,
+    en: `on ${date.getDate()} ${date.toLocaleString('en-IN', { month: 'short' })}`,
+  };
+  const ampm = hour < 12 ? 'am' : 'pm';
+  return {
+    hi: `${day.hi} ${part.hi} ${toHindiWords(hour12(hour))} बजे`,
+    show: `${day.show} ${part.show} ${hour12(hour)} baje`,
+    en: `${hour12(hour)} ${ampm} ${day.en}`,
+  };
+}
+
+const cityHi = (name: string | null) => (name ? (cityByName(name)?.hi ?? name) : '');
+
+/** Reads a truck number the way people say it: "MH31-4521" as "एम एच इकतीस, पैंतालीस इक्कीस". */
+function truckNumberHi(number: string): string {
+  const [, letters, district, serial] = /^([A-Z]+)(\d+)-(\d+)$/.exec(number) ?? [];
+  if (!letters) return number;
+  const pairs = serial.match(/\d{1,2}/g) ?? [];
+  return `${letters.split('').join(' ')} ${toHindiWords(Number(district))}, ${pairs.map((p) => toHindiWords(Number(p))).join(' ')}`;
+}
+
+export function offerSearch(truck: Truck): Line {
+  return {
+    speak: `${truckNumberHi(truck.number)}, ${cityHi(truck.city)} में खाली है। वापस लोड ढूँढूँ?`,
+    show: `${truck.number} ${truck.city} mein khali hai. Wapas load dhoondhun?`,
+    en: `${truck.number} is empty in ${truck.city}. Shall I find a return load?`,
+  };
+}
+
+const QUESTIONS: Record<Exclude<RequestField, 'from' | 'tonnes'>, Line> = {
+  to: { speak: 'कहाँ का लोड चाहिए?', show: 'Kahan ka load chahiye?', en: 'Where should the load go?' },
+  readyBy: { speak: 'लोड कब तक चाहिए?', show: 'Load kab tak chahiye?', en: 'By when do you need the load?' },
+  floorPrice: {
+    speak: 'कम से कम कितना भाड़ा चाहिए?',
+    show: 'Kam se kam kitna bhaada chahiye?',
+    en: 'What is the lowest fare you will take?',
+  },
+};
+
+export function askFor(field: RequestField): Line {
+  return QUESTIONS[field as keyof typeof QUESTIONS] ?? QUESTIONS.to;
+}
+
+export function readback(request: LoadRequest, now = new Date()): Line {
+  const time = request.readyBy ? describeTime(request.readyBy, now) : null;
+  const tonnes = request.tonnes ?? 0;
+  const floor = request.floorPrice ?? 0;
+  return {
+    speak: `${cityHi(request.from)} से ${cityHi(request.to)}, ${toHindiWords(tonnes)} टन, ${time?.hi} तक, कम से कम ${toHindiWords(floor)} रुपये। शुरू करूँ?`,
+    show: `${request.from} se ${request.to}, ${tonnes} ton, ${time?.show} tak, kam se kam ${formatIndian(floor)}. Shuru karun?`,
+    en: `${request.from} to ${request.to}, ${tonnes} tonnes, by ${time?.en}, at least Rs ${formatIndian(floor)}. Shall I start?`,
+  };
+}
+
+export function chooseCity([a, b]: [string, string]): Line {
+  return {
+    speak: `${cityHi(a)} या ${cityHi(b)}?`,
+    show: `${a} ya ${b}?`,
+    en: `${a} or ${b}?`,
+  };
+}
+
+export function checkConcern(concern: Concern): Line {
+  if (concern.kind === 'tonnes_over') {
+    const cap = concern.capacity;
+    return {
+      speak: `गाड़ी ${toHindiWords(cap)} टन की है। ${toHindiWords(cap)} टन ही रखूँ?`,
+      show: `Gaadi ${cap} ton ki hai. ${cap} ton hi rakhun?`,
+      en: `The truck carries ${cap} tonnes. Keep it at ${cap}?`,
+    };
+  }
+  return {
+    speak: `पक्का ${toHindiWords(concern.said)}? या ${toHindiWords(concern.alternative)}?`,
+    show: `Pakka ${formatIndian(concern.said)}? Ya ${formatIndian(concern.alternative)}?`,
+    en: `Did you mean Rs ${formatIndian(concern.said)} or Rs ${formatIndian(concern.alternative)}?`,
+  };
+}
