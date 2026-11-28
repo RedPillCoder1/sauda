@@ -38,6 +38,11 @@ export function useLive() {
 
 /** Asks the server once whether live mode can run. */
 export async function checkLive(): Promise<void> {
+  // The hosted demo is a static site with no server and no key, so there is nothing to ask.
+  if (import.meta.env.VITE_STATIC_DEMO === '1') {
+    update({ available: false });
+    return;
+  }
   try {
     const response = await fetch('/api/live', { signal: AbortSignal.timeout(3000) });
     const body = response.ok ? await response.json() : null;
