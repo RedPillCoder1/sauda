@@ -13,17 +13,23 @@ import {
   parseRequest,
   type CityField,
   type Concern,
+  type RequestField,
 } from '../understand/request';
 import { classifyYesNo, type Answer } from '../understand/yesNo';
+import { choicesFor } from './choices';
 import { askFor, checkConcern, chooseCity, readback } from './phrases';
 import { session } from './session';
+import { askTwice } from './talk';
 
 const MAX_TURNS = 14;
 
-/** Asks a question and returns the reply text, or null on silence or an error. */
-async function ask(phone: Phone, line: Line): Promise<string | null> {
-  const heard = await voice.ask(phone, line);
-  return heard.kind === 'speech' ? heard.text : null;
+/** Asks a question (twice if he stays quiet) and returns the reply text, or null. */
+const ask = askTwice;
+
+/** Which question to ask for a field, given how many replies so far were noise or off topic. */
+function questionFor(field: RequestField, failures: number): Line {
+  if (failures === 0) return askFor(field);
+  return failures === 1 ? lines.notClear : lines.notClearPick;
 }
 
 function setRequest(request: LoadRequest) {
@@ -75,6 +81,7 @@ export async function collectRequest(phone: Phone, truck: Truck, firstReply: str
   let request = session.get().request;
   let pending = firstReply;
   const checked = new Set<Concern['kind']>();
+  const failures = new Map<RequestField, number>();
   session.moveTo('asking');
 
   for (let turn = 0; turn < MAX_TURNS; turn++) {
@@ -110,14 +117,17 @@ export async function collectRequest(phone: Phone, truck: Truck, firstReply: str
 
     const missing = nextMissing(request);
     if (missing) {
-      const reply = await ask(phone, askFor(missing));
+      // Noise or an off-topic reply: "Awaaz saaf nahi aayi". After two, tap options appear too.
+      const misses = failures.get(missing) ?? 0;
+      if (misses >= 2) session.update({ choices: choicesFor(missing, request) });
+      const reply = await ask(phone, questionFor(missing, misses));
       if (reply === null) return pause(phone);
-      if (!hasAnyField(parseRequest(reply, truck))) {
-        const retry = await ask(phone, lines.notUnderstood);
-        if (retry === null) return pause(phone);
-        pending = retry;
-      } else {
+      if (hasAnyField(parseRequest(reply, truck))) {
+        failures.delete(missing);
+        session.update({ choices: null });
         pending = reply;
+      } else {
+        failures.set(missing, misses + 1);
       }
       continue;
     }
@@ -146,6 +156,7 @@ export async function collectRequest(phone: Phone, truck: Truck, firstReply: str
 
 /** The owner went quiet: keep what he said as a draft he can pick up by tapping the mic. */
 async function pause(phone: Phone): Promise<null> {
+  session.update({ choices: null });
   session.moveTo('draft');
   await voice.say(phone, lines.draftSaved);
   return null;

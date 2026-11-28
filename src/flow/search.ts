@@ -4,20 +4,23 @@ import { bestPartCombo, isBookable, isRedFlagged, rankOffers } from '../brokers/
 import { lines } from '../data/lines';
 import type { Line, LoadRequest, Offer } from '../data/types';
 import { voice } from '../speech/engine';
+import { parseAmount } from '../understand/numbers';
+import { hasAnyPhrase, tokenize } from '../understand/text';
 import { classifyYesNo, type Answer } from '../understand/yesNo';
 import { runCalls } from './calls';
-import { bookedForDriver, bookedForOwner, proposalLine } from './phrases';
+import { bookedForDriver, bookedForOwner, floorLowered, proposalLine } from './phrases';
 import { session, type Proposal } from './session';
+import { askTwice } from './talk';
 
 /** Asks a yes/no question, and once more as "Haan ya nahi?" if unclear. Null means silence. */
 async function confirm(line: Line): Promise<Answer | null> {
-  let heard = await voice.ask('owner', line);
-  if (heard.kind !== 'speech') return null;
-  let answer = classifyYesNo(heard.text);
+  let text = await askTwice('owner', line);
+  if (text === null) return null;
+  let answer = classifyYesNo(text);
   if (answer === 'unclear') {
-    heard = await voice.ask('owner', lines.yesOrNo);
-    if (heard.kind !== 'speech') return null;
-    answer = classifyYesNo(heard.text);
+    text = await askTwice('owner', lines.yesOrNo);
+    if (text === null) return null;
+    answer = classifyYesNo(text);
   }
   return answer;
 }
@@ -28,6 +31,7 @@ async function confirm(line: Line): Promise<Answer | null> {
  */
 export function proposalsFrom(offers: Offer[], capacity: number): Proposal[] {
   const single = (offer: Offer): Proposal => ({ kind: 'single', offers: [offer] });
+  // rankOffers already leaves out offers without a firm rate.
   const clean = rankOffers(offers).filter((o) => o.kind === 'full' && !isRedFlagged(o));
   const bookable = clean.filter(isBookable).map(single);
   const fallback = clean.filter((o) => !isBookable(o)).map(single);
@@ -60,7 +64,8 @@ export async function search(request: LoadRequest) {
   const proposals = proposalsFrom(offers, request.tonnes ?? session.truck().capacityTonnes);
   if (proposals.length === 0) {
     session.moveTo('no_offers');
-    await voice.say('owner', lines.noOffers);
+    const reply = await askTwice('owner', lines.noOffers);
+    if (reply !== null) await answerNoOffers(reply, request);
     return;
   }
 
@@ -90,4 +95,38 @@ export async function answerWaitingOffer(text: string, request: LoadRequest) {
   if (answer === 'yes') await book(proposal, request);
   else await voice.say('owner', answer === 'no' ? lines.noMoreOffers : lines.yesOrNo);
   if (answer === 'no') session.moveTo('declined');
+}
+
+const LOWER_FLOOR = [
+  'kam karo', 'kam kar do', 'kam kardo', 'floor kam', 'कम करो', 'कम कर दो', 'lower', 'kami kara', 'कमी करा', 'ghatao', 'घटाओ',
+];
+const TRY_LATER = [
+  'baad mein', 'baad me', '30 minute', 'tees minute', 'try karo', 'phir try', 'बाद में', 'दोबारा', 'retry', 'later', 'nantar', 'नंतर',
+];
+const RETRY_AFTER_MS = 30 * 60 * 1000;
+
+/**
+ * The owner's answer to "Floor kam karun, ya 30 minute baad phir try karun?": a new amount or
+ * "kam karo" lowers the floor and calls again; "baad mein" sets a retry time; anything else stops.
+ */
+export async function answerNoOffers(reply: string, request: LoadRequest) {
+  const tokens = tokenize(reply);
+  const amount = parseAmount(reply);
+  if (hasAnyPhrase(tokens, TRY_LATER) && amount === null) {
+    session.update({ retryAt: new Date(Date.now() + RETRY_AFTER_MS) });
+    await voice.say('owner', lines.retryLater);
+    return;
+  }
+  const lower = amount !== null || hasAnyPhrase(tokens, LOWER_FLOOR) || classifyYesNo(reply) === 'yes';
+  if (!lower) {
+    await voice.say('owner', lines.notSearching);
+    return;
+  }
+  const current = request.floorPrice ?? 0;
+  const floor = amount !== null && amount < current ? amount : Math.floor((current * 0.95) / 500) * 500;
+  const lowered = { ...request, floorPrice: floor };
+  session.update({ request: lowered, proposal: null, retryAt: null });
+  if (!session.moveTo('calling')) return;
+  await voice.say('owner', floorLowered(floor));
+  await search(lowered);
 }

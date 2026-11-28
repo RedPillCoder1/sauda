@@ -25,7 +25,7 @@ const TRANSITIONS: Record<Stage, Stage[]> = {
   calling: ['offer', 'no_offers'],
   offer: ['booked', 'declined'],
   booked: [],
-  no_offers: [],
+  no_offers: ['calling'], // "floor kam karo" calls the brokers again
 };
 
 export function canMove(from: Stage, to: Stage): boolean {

@@ -12,12 +12,26 @@ const RING_MS = 1200;
 const WAVE_TWO_AFTER_MS = 60000;
 const WAVE_ONE_SIZE = 3;
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 /** Each run gets a number; a reset bumps it, and an older run stops at its next step. */
 let currentRun = 0;
+const sleepers = new Set<() => void>();
+
+/** A pause that a reset can cut short. */
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const wake = () => {
+      clearTimeout(timer);
+      sleepers.delete(wake);
+      resolve();
+    };
+    const timer = setTimeout(wake, ms);
+    sleepers.add(wake);
+  });
+}
+
 export function cancelCalls() {
   currentRun++;
+  [...sleepers].forEach((wake) => wake());
 }
 
 function patchCall(brokerId: string, patch: Partial<CallView>) {
@@ -26,18 +40,21 @@ function patchCall(brokerId: string, patch: Partial<CallView>) {
 
 /** The best clean full-load price among the given offers or openings. */
 function bestClean(offers: (Offer | null)[]): number | null {
-  const prices = offers.filter((o): o is Offer => !!o && o.kind === 'full' && !isRedFlagged(o)).map((o) => o.price);
+  const prices = offers
+    .filter((o): o is Offer => !!o && o.kind === 'full' && !isRedFlagged(o) && !o.flags.includes('unclear'))
+    .map((o) => o.price);
   return prices.length ? Math.max(...prices) : null;
 }
 
 async function runWave(wave: 1 | 2, group: Broker[], request: LoadRequest, earlier: Offer[], run: number): Promise<Offer[]> {
+  if (run !== currentRun) return [];
   const scenario = session.get().scenario;
   const today = group.map((b) => brokerIn(scenario, b));
   const average = routeAverage(request.from, request.to);
 
   // Every broker in a wave names a price before Sauda counters, so "best so far" includes them all.
   const openings = today.map((b) => {
-    const price = openingPrice(b);
+    const price = b.vague ? null : openingPrice(b);
     if (price === null) return null;
     const tooHigh = average !== null && price > average * 1.25;
     return b.style === 'asks_advance' || tooHigh ? null : price;
@@ -82,6 +99,7 @@ export async function runCalls(request: LoadRequest): Promise<Offer[]> {
     return offers;
   });
   const winner = await Promise.race([first, sleep(WAVE_TWO_AFTER_MS).then(() => null)]);
+  if (run !== currentRun) return [];
 
   let offers: Offer[];
   if (winner && winner.some(isBookable)) {

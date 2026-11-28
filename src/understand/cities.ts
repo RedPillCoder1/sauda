@@ -168,3 +168,20 @@ export function findCities(tokens: string[], skip: Set<number> = new Set()): Cit
 export function cityByName(name: string): City | undefined {
   return cities.find((city) => city.name === name);
 }
+
+// Marathi joins place words to the city: "नागपूरचा" (Nagpur's), "दिल्लीमध्ये" (in Delhi), "पुण्याहून" (from Pune).
+const PLACE_SUFFIXES = ['पर्यंत', 'पासून', 'मध्ये', 'हून', 'चा', 'ची', 'चे', 'ला', 'त'];
+
+/** Splits "नागपूरचा" into "नागपूर" and "चा", so the city and its role can both be read. */
+export function splitPlaceSuffixes(tokens: string[]): string[] {
+  return tokens.flatMap((token) => {
+    if (!isDevanagari(token) || matchCity(token)) return [token];
+    for (const suffix of PLACE_SUFFIXES) {
+      if (!token.endsWith(suffix) || token.length < suffix.length + 3) continue;
+      const stem = token.slice(0, -suffix.length);
+      const match = matchCity(stem);
+      if (match && !match.runnerUp) return [stem, suffix];
+    }
+    return [token];
+  });
+}

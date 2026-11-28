@@ -26,6 +26,10 @@ describe('story stages', () => {
     expect(canMove('offer', 'booked')).toBe(true);
   });
 
+  it('calls again after no offers, once the owner lowers the floor', () => {
+    expect(canMove('no_offers', 'calling')).toBe(true);
+  });
+
   it('only rings after a driver report', () => {
     expect(canMove('idle', 'ringing')).toBe(false);
   });

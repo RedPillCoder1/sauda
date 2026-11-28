@@ -74,7 +74,8 @@ export type OfferFlag =
   | 'too_high' // more than 25 percent above the route average: red flag
   | 'advance' // asks for money upfront: red flag
   | 'late' // loads after the owner's ready-by time
-  | 'below_floor'; // under the owner's lowest fare
+  | 'below_floor' // under the owner's lowest fare
+  | 'unclear'; // the broker wouldn't name a firm rate: the owner must check, and it stays unranked
 
 export interface Offer {
   brokerId: string;

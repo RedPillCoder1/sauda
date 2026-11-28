@@ -10,6 +10,8 @@ import type { BrokerToday } from './scenarios';
 export interface CallLine {
   who: 'sauda' | 'broker';
   line: Line;
+  /** The price the broker names in this line, so the card can show it while the call goes on. */
+  price?: number;
 }
 
 export interface CallScript {
@@ -56,7 +58,7 @@ function intro({ request, owner }: CallContext): Line {
 }
 
 const say = (line: Line): CallLine => ({ who: 'sauda', line });
-const hear = (line: Line): CallLine => ({ who: 'broker', line });
+const hear = (line: Line, price?: number): CallLine => ({ who: 'broker', line, price });
 
 const thanks: Line = { speak: 'ठीक है, धन्यवाद।', show: 'Theek hai, dhanyavaad.', en: 'Okay, thank you.' };
 const willConfirm = (owner: string, ownerHi: string): Line => ({
@@ -84,6 +86,18 @@ export function buildCall(broker: BrokerToday, ctx: CallContext): CallScript {
     return { brokerId: broker.id, lines, offer: null, counters: 0 };
   }
 
+  if (broker.vague) {
+    // Sauda asks once for a firm rate; if there still isn't one, the owner has to check it himself.
+    lines.push(
+      hear({ speak: 'रेट की बात बाद में कर लेंगे, पहले गाड़ी भेजो।', show: 'Rate ki baat baad mein kar lenge, pehle gaadi bhejo.', en: "We'll talk about the rate later, send the truck first." }),
+      say({ speak: 'रेट पक्का किए बिना गाड़ी नहीं भेज सकते। कितना देंगे?', show: 'Rate pakka kiye bina gaadi nahi bhej sakte. Kitna denge?', en: "We can't send the truck without a fixed rate. How much will you pay?" }),
+      hear({ speak: 'अरे, आस पास कर देंगे। आप आओ तो।', show: 'Arre, aas paas kar denge. Aap aao toh.', en: "We'll sort it out around there. Just come." }),
+      say(close),
+    );
+    const offer: Offer = { brokerId: broker.id, kind: 'full', pickup: broker.pickup, tonnes: request.tonnes ?? 0, price: 0, loadingAt, detourKm: 0, flags: ['unclear'], priceHistory: [] };
+    return { brokerId: broker.id, lines, offer, counters: 0 };
+  }
+
   if (broker.style === 'part_loads_only') {
     const part = broker.partLoads[0];
     lines.push(
@@ -91,7 +105,7 @@ export function buildCall(broker: BrokerToday, ctx: CallContext): CallScript {
         speak: `पूरा लोड नहीं है। ${hi(part.pickup)} से ${words(part.tonnes)} टन का पार्ट लोड है, ${words(part.price)}।`,
         show: `Pura load nahi hai. ${part.pickup} se ${part.tonnes} ton ka part load hai, ${rs(part.price)}.`,
         en: `No full load. There's a ${part.tonnes}-tonne part load from ${part.pickup}, Rs ${rs(part.price)}.`,
-      }),
+      }, part.price),
       say({ speak: 'ठीक है, नोट कर लिया।', show: 'Theek hai, note kar liya.', en: 'Okay, noted.' }),
     );
     const flags = flagsFor({ kind: 'part', price: part.price, asksAdvance: false, loadingAt, readyBy: request.readyBy, floor: request.floorPrice, routeAverage });
@@ -119,7 +133,7 @@ export function buildCall(broker: BrokerToday, ctx: CallContext): CallScript {
         speak: `लोड है, ${words(opening)} मिलेगा। पर ${words(ADVANCE)} एडवांस भेजना पड़ेगा।`,
         show: `Load hai, ${rs(opening)} milega. Par ${rs(ADVANCE)} advance bhejna padega.`,
         en: `There's a load at Rs ${rs(opening)}. But you'll have to send Rs ${rs(ADVANCE)} in advance.`,
-      }),
+      }, opening),
       say({ speak: 'हम एडवांस नहीं देते। पैसा लोडिंग के बाद ही।', show: 'Hum advance nahi dete. Paisa loading ke baad hi.', en: "We don't pay advances. Payment only after loading." }),
       hear({ speak: 'तो बिना एडवांस नहीं होगा।', show: 'Toh bina advance nahi hoga.', en: 'Then no deal without an advance.' }),
       say(thanks),
@@ -132,7 +146,7 @@ export function buildCall(broker: BrokerToday, ctx: CallContext): CallScript {
       speak: `हाँ, ${hi(broker.pickup)} से लोड है। ${words(opening)} दूँगा, ${time.hi} लोडिंग।`,
       show: `Haan, ${broker.pickup} se load hai. ${rs(opening)} dunga, ${time.show} loading.`,
       en: `Yes, there's a load from ${broker.pickup}. I'll pay Rs ${rs(opening)}, loading at ${time.en}.`,
-    }),
+    }, opening),
   );
 
   const target = counterTarget(Math.max(ctx.bestSoFar ?? opening, opening));
@@ -154,7 +168,7 @@ export function buildCall(broker: BrokerToday, ctx: CallContext): CallScript {
       if (target <= max && (lastRound || broker.style !== 'hard_bargainer')) {
         price = target;
         history.push(price);
-        lines.push(hear({ speak: `ठीक है, ${words(price)}। पक्का।`, show: `Theek hai, ${rs(price)}. Pakka.`, en: `Okay, Rs ${rs(price)}. Done.` }));
+        lines.push(hear({ speak: `ठीक है, ${words(price)}। पक्का।`, show: `Theek hai, ${rs(price)}. Pakka.`, en: `Okay, Rs ${rs(price)}. Done.` }, price));
         break;
       }
       const step = lastRound ? max : roundTo500((price + Math.min(target, max)) / 2);
@@ -167,6 +181,7 @@ export function buildCall(broker: BrokerToday, ctx: CallContext): CallScript {
           lastRound
             ? { speak: `${words(price)} फ़ाइनल है, इससे ज़्यादा नहीं।`, show: `${rs(price)} final hai, isse zyada nahi.`, en: `Rs ${rs(price)} is final, no more.` }
             : { speak: `${words(price)} लास्ट। इससे ऊपर मुश्किल है।`, show: `${rs(price)} last. Isse upar mushkil hai.`, en: `Rs ${rs(price)}, last. Hard to go higher.` },
+          price,
         ),
       );
       if (lastRound) break;

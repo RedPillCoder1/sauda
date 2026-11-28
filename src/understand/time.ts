@@ -5,21 +5,21 @@ export type DayPart = 'subah' | 'dopahar' | 'shaam' | 'raat';
 
 const DAYS: [string[], number][] = [
   [['aaj', 'आज', 'today'], 0],
-  [['kal', 'कल', 'tomorrow'], 1],
-  [['parso', 'parson', 'parsoon', 'परसों', 'परसो'], 2],
+  [['kal', 'कल', 'tomorrow', 'udya', 'udyaa', 'उद्या'], 1],
+  [['parso', 'parson', 'parsoon', 'परसों', 'परसो', 'parva', 'परवा'], 2],
 ];
 
 const PARTS: [string[], DayPart][] = [
-  [['subah', 'subha', 'सुबह', 'morning'], 'subah'],
-  [['dopahar', 'dopehar', 'दोपहर', 'afternoon'], 'dopahar'],
-  [['shaam', 'sham', 'शाम', 'evening'], 'shaam'],
-  [['raat', 'rat', 'रात', 'night'], 'raat'],
+  [['subah', 'subha', 'सुबह', 'morning', 'sakali', 'sakaali', 'सकाळी'], 'subah'],
+  [['dopahar', 'dopehar', 'दोपहर', 'afternoon', 'dupari', 'दुपारी'], 'dopahar'],
+  [['shaam', 'sham', 'शाम', 'evening', 'sandhyakali', 'संध्याकाळी'], 'shaam'],
+  [['raat', 'rat', 'रात', 'night', 'ratri', 'रात्री'], 'raat'],
 ];
 
 /** The hour a part of the day means when no time is said. */
 export const PART_DEFAULT_HOUR: Record<DayPart, number> = { subah: 8, dopahar: 13, shaam: 18, raat: 22 };
 
-const BAJE = keySet(['baje', 'bje', 'बजे', 'oclock']);
+const BAJE = keySet(['baje', 'bje', 'बजे', 'oclock', 'vajta', 'वाजता']);
 const AM = keySet(['am']);
 const PM = keySet(['pm']);
 
@@ -72,7 +72,15 @@ export function parseTime(tokens: string[], now: Date): TimeMatch | null {
   const resolvedHour = hour ?? (part ? PART_DEFAULT_HOUR[part.value] : PART_DEFAULT_HOUR.subah);
   const readyBy = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (day?.value ?? 0), resolvedHour, 0, 0, 0);
 
-  // With no day said, a time that has already passed today means tomorrow.
-  if (!day && readyBy <= now) readyBy.setDate(readyBy.getDate() + 1);
+  if (readyBy <= now) {
+    if (!day) {
+      // With no day said, a time that has already passed today means tomorrow.
+      readyBy.setDate(readyBy.getDate() + 1);
+    } else if (day.value === 0 && hour === null && !part) {
+      // A bare "aaj" late in the day means "later today", not this morning: two hours from now.
+      readyBy.setTime(now.getTime() + 2 * 3600000);
+      readyBy.setMinutes(0, 0, 0);
+    }
+  }
   return { readyBy, used };
 }

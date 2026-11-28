@@ -1,6 +1,6 @@
 import { isBookable, isRedFlagged, rankOffers } from '../brokers/negotiate';
 import { brokerById } from '../data/seed';
-import type { Offer, OfferFlag } from '../data/types';
+import type { OfferFlag } from '../data/types';
 import type { CallView } from '../flow/session';
 import { formatIndian } from '../understand/numbers';
 
@@ -17,6 +17,7 @@ const flagLabels: Record<OfferFlag, string> = {
   advance: 'Asks advance',
   late: 'Late',
   below_floor: 'Below floor',
+  unclear: 'Owner check needed',
 };
 
 function statusOf(call: CallView): { label: string; tone: string } {
@@ -25,17 +26,20 @@ function statusOf(call: CallView): { label: string; tone: string } {
   if (call.status === 'talking') return { label: 'On call', tone: 'talking' };
   const offer = call.offer;
   if (!offer) return { label: 'No load', tone: 'muted' };
+  if (offer.flags.includes('unclear')) return { label: 'No firm rate', tone: 'warn' };
   if (isRedFlagged(offer)) return { label: 'Red flag', tone: 'red' };
   if (offer.kind === 'part') return { label: 'Part load', tone: 'offer' };
   if (isBookable(offer)) return { label: 'Offer', tone: 'offer' };
   return { label: 'Offer', tone: 'muted' };
 }
 
-function PriceTrail({ offer }: { offer: Offer }) {
+/** Every price the broker has named, oldest struck through, so the bargaining is visible. */
+function PriceTrail({ prices }: { prices: number[] }) {
+  if (prices.length === 0) return <span className="callcard__prices callcard__price--none">Rate not given</span>;
   return (
     <span className="callcard__prices">
-      {offer.priceHistory.map((price, i) => (
-        <span key={i} className={i === offer.priceHistory.length - 1 ? 'callcard__price' : 'callcard__price callcard__price--old'}>
+      {prices.map((price, i) => (
+        <span key={i} className={i === prices.length - 1 ? 'callcard__price' : 'callcard__price callcard__price--old'}>
           ₹{formatIndian(price)}
         </span>
       ))}
@@ -43,11 +47,18 @@ function PriceTrail({ offer }: { offer: Offer }) {
   );
 }
 
+/** Prices named so far on a call that is still going, without repeats. */
+function livePrices(call: CallView): number[] {
+  const named = call.lines.flatMap((l) => (l.who === 'broker' && l.price ? [l.price] : []));
+  return named.filter((price, i) => price !== named[i - 1]);
+}
+
 function CallCard({ call, proposed, rank }: { call: CallView; proposed: boolean; rank: number | null }) {
   const broker = brokerById(call.brokerId);
   const status = statusOf(call);
   const last = call.lines.at(-1);
   const offer = call.offer;
+  const live = offer ? [] : livePrices(call);
 
   return (
     <li className={`callcard${proposed ? ' callcard--proposed' : ''}${call.confirmed ? ' callcard--booked' : ''}`}>
@@ -59,7 +70,7 @@ function CallCard({ call, proposed, rank }: { call: CallView; proposed: boolean;
       </div>
       {offer && (
         <div className="callcard__offer">
-          <PriceTrail offer={offer} />
+          <PriceTrail prices={offer.priceHistory} />
           <span className="callcard__tags">
             {offer.kind === 'part' && (
               <span className="tag">
@@ -72,6 +83,11 @@ function CallCard({ call, proposed, rank }: { call: CallView; proposed: boolean;
               </span>
             ))}
           </span>
+        </div>
+      )}
+      {!offer && live.length > 0 && (
+        <div className="callcard__offer">
+          <PriceTrail prices={live} />
         </div>
       )}
       {last && !call.confirmed && (
@@ -93,7 +109,12 @@ export function CallBoard({ calls, ranked, proposed }: CallBoardProps) {
         <h2 className="board__title">Offers, best first</h2>
         <ul className="board__list">
           {sorted.map((call) => (
-            <CallCard key={call.brokerId} call={call} proposed={proposed.includes(call.brokerId)} rank={call.offer ? position(call) + 1 : null} />
+            <CallCard
+              key={call.brokerId}
+              call={call}
+              proposed={proposed.includes(call.brokerId)}
+              rank={order.includes(call.brokerId) ? position(call) + 1 : null}
+            />
           ))}
         </ul>
       </section>

@@ -3,6 +3,7 @@ import { owner } from '../data/seed';
 import type { CallLine } from '../brokers/script';
 import type { LoadRequest, Offer, Scenario, Truck } from '../data/types';
 import { requestFor } from '../understand/request';
+import type { Choices } from './choices';
 import { canMove, type Stage } from './machine';
 
 export type CallStatus = 'ringing' | 'talking' | 'done';
@@ -26,6 +27,10 @@ export interface Session {
   scenario: Scenario;
   calls: CallView[];
   proposal: Proposal | null;
+  /** Tap options for a field that failed twice by voice. */
+  choices: Choices | null;
+  /** When Sauda will call the brokers again, after "baad mein try karo". */
+  retryAt: Date | null;
   /** The owner's trucks, with live status. The first one is the truck the demo follows. */
   fleet: Truck[];
   request: LoadRequest;
@@ -33,7 +38,16 @@ export interface Session {
 
 const initial = (): Session => {
   const fleet = owner.trucks.map((truck) => ({ ...truck }));
-  return { stage: 'idle', scenario: 'normal', calls: [], proposal: null, fleet, request: requestFor(fleet[0]) };
+  return {
+    stage: 'idle',
+    scenario: 'normal',
+    calls: [],
+    proposal: null,
+    choices: null,
+    retryAt: null,
+    fleet,
+    request: requestFor(fleet[0]),
+  };
 };
 
 let state = initial();

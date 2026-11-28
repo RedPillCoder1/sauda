@@ -57,9 +57,14 @@ function rankGroup(offer: Offer): number {
   return 0;
 }
 
-/** Best first: bookable loads by price, then below-floor, part loads, late ones, and red flags last. */
+/**
+ * Best first: bookable loads by price, then below-floor, part loads, late ones, and red flags last.
+ * Offers without a firm rate are left out: they are not ranked until the owner checks them.
+ */
 export function rankOffers(offers: Offer[]): Offer[] {
-  return [...offers].sort((a, b) => rankGroup(a) - rankGroup(b) || b.price - a.price);
+  return offers
+    .filter((o) => !o.flags.includes('unclear'))
+    .sort((a, b) => rankGroup(a) - rankGroup(b) || b.price - a.price);
 }
 
 /** The best pair of part loads that fits the truck with under the detour limit, if any. */

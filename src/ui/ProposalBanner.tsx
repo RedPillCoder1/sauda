@@ -6,17 +6,21 @@ import { formatIndian } from '../understand/numbers';
 interface ProposalBannerProps {
   stage: Stage;
   proposal: Proposal | null;
+  retryAt: Date | null;
 }
 
-const time = (date: Date) => date.toLocaleTimeString('en-IN', { hour: 'numeric', hour12: true });
+const time = (date: Date) =>
+  date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(':00', '');
 
 /** The offer waiting for the owner's yes, or the booking once he gives it. */
-export function ProposalBanner({ stage, proposal }: ProposalBannerProps) {
+export function ProposalBanner({ stage, proposal, retryAt }: ProposalBannerProps) {
   if (stage === 'no_offers') {
     return (
       <section className="proposal proposal--empty">
         <span className="proposal__label">No load found</span>
-        <span className="proposal__detail">None of the brokers had a load on this route.</span>
+        <span className="proposal__detail">
+          {retryAt ? `Sauda will call the brokers again at ${time(retryAt)}.` : 'None of the brokers had a load on this route.'}
+        </span>
       </section>
     );
   }

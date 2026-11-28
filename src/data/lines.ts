@@ -22,10 +22,15 @@ export const lines = {
     show: 'Haan ya nahi?',
     en: 'Yes or no?',
   },
-  notUnderstood: {
-    speak: 'समझ नहीं आया, फिर से बोलिए।',
-    show: 'Samajh nahi aaya, phir se boliye.',
-    en: "I didn't catch that. Please say it again.",
+  notClear: {
+    speak: 'आवाज़ साफ़ नहीं आई, फिर से बोलिए।',
+    show: 'Awaaz saaf nahi aayi, phir se boliye.',
+    en: "That wasn't clear. Please say it again.",
+  },
+  notClearPick: {
+    speak: 'आवाज़ साफ़ नहीं आई। नीचे से चुन लीजिए, या फिर से बोलिए।',
+    show: 'Awaaz saaf nahi aayi. Neeche se chun lijiye, ya phir se boliye.',
+    en: "That wasn't clear. Pick one below, or say it again.",
   },
   notSearching: {
     speak: 'ठीक है, अभी नहीं ढूँढता।',
@@ -33,9 +38,9 @@ export const lines = {
     en: "Okay, I won't search for now.",
   },
   draftSaved: {
-    speak: 'ठीक है, बाद में बोलिए। जो बताया है, वो सेव है।',
-    show: 'Theek hai, baad mein boliye. Jo bataya hai, woh save hai.',
-    en: "Okay, tell me later. What you've said so far is saved.",
+    speak: 'कोई बात नहीं, बाद में बोलें। जो बताया है, वो सेव है।',
+    show: 'Koi baat nahi, baad mein bolein. Jo bataya hai, woh save hai.',
+    en: "No problem, tell me later. What you've said so far is saved.",
   },
   driverWhere: {
     speak: 'गाड़ी खाली हुई है? किस शहर में?',
@@ -66,6 +71,11 @@ export const lines = {
     speak: 'कोई लोड नहीं मिला। फ़्लोर कम करूँ, या तीस मिनट बाद फिर कोशिश करूँ?',
     show: 'Koi load nahi mila. Floor kam karun, ya 30 minute baad phir try karun?',
     en: 'No load found. Shall I lower the floor, or try again in 30 minutes?',
+  },
+  retryLater: {
+    speak: 'ठीक है, तीस मिनट बाद फिर कोशिश करूँगा।',
+    show: 'Theek hai, 30 minute baad phir try karunga.',
+    en: "Okay, I'll try again in 30 minutes.",
   },
   alreadyBooked: {
     speak: 'लोड बुक हो चुका है।',

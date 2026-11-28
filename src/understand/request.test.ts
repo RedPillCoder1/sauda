@@ -86,6 +86,10 @@ describe('time', () => {
     expect(time(text)).toEqual(expected);
   });
 
+  it('never reads a bare "aaj" as a time that has already passed', () => {
+    expect(time('load aaj chahiye')).toEqual(at(0, 17));
+  });
+
   it('keeps the hour out of the price', () => {
     expect(parseRequest('kal subah 8 baje tak', demoTruck, now)).toEqual({ readyBy: at(1, 8) });
   });

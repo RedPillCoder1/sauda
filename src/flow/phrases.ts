@@ -198,3 +198,11 @@ export function bookedForDriver(proposal: Proposal, to: string | null): Line {
     en: `Two part loads found. First ${first.pickup} ${time.en}, then ${second.pickup}. It goes to ${to}.`,
   };
 }
+
+export function floorLowered(floor: number): Line {
+  return {
+    speak: `ठीक है, फ़्लोर ${toHindiWords(floor)} कर दिया। फिर से ब्रोकर्स को फ़ोन कर रहा हूँ।`,
+    show: `Theek hai, floor ${formatIndian(floor)} kar diya. Phir se brokers ko phone kar raha hoon.`,
+    en: `Okay, the floor is now Rs ${formatIndian(floor)}. Calling the brokers again.`,
+  };
+}

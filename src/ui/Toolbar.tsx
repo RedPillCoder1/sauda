@@ -1,6 +1,7 @@
 import { scenarioLabels } from '../brokers/scenarios';
 import type { Scenario } from '../data/types';
 import type { InputLang } from '../speech/engine';
+import { ResetIcon } from './icons';
 
 interface ToolbarProps {
   started: boolean;
@@ -12,6 +13,8 @@ interface ToolbarProps {
   onStart: () => void;
   onLangChange: (lang: InputLang) => void;
   onScenarioChange: (scenario: Scenario) => void;
+  resetting: boolean;
+  onReset: () => void;
 }
 
 interface Option<T> {
@@ -53,7 +56,7 @@ const languages: Option<InputLang>[] = [
 const markets = (Object.keys(scenarioLabels) as Scenario[]).map((value) => ({ value, label: scenarioLabels[value] }));
 
 export function Toolbar(props: ToolbarProps) {
-  const { started, starting, inputLang, scenario, scenarioLocked, onStart, onLangChange, onScenarioChange } = props;
+  const { started, starting, inputLang, scenario, scenarioLocked, onStart, onLangChange, onScenarioChange, resetting, onReset } = props;
   if (!started) {
     return (
       <div className="start">
@@ -70,6 +73,10 @@ export function Toolbar(props: ToolbarProps) {
       <Segmented label="Speech input" options={languages} value={inputLang} onChange={onLangChange} />
       <span className="toolbar__divider" aria-hidden />
       <Segmented label="Market" options={markets} value={scenario} disabled={scenarioLocked} onChange={onScenarioChange} />
+      <button type="button" className="toolbar__reset" onClick={onReset} disabled={resetting}>
+        <ResetIcon />
+        {resetting ? 'Resetting' : 'Reset demo'}
+      </button>
     </div>
   );
 }

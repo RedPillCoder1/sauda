@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { owner } from './data/seed';
-import { answerCall, begin, declineCall, tapMic, typeReply } from './flow/demo';
+import { answerCall, begin, declineCall, resetDemo, tapMic, typeReply } from './flow/demo';
 import { OWNER_TALKING, SEARCHING } from './flow/machine';
 import { session, useSession } from './flow/session';
 import { voice, type Phone, type VoiceState } from './speech/engine';
 import { useVoice } from './speech/useVoice';
 import { CallBoard } from './ui/CallBoard';
 import { Caption } from './ui/Caption';
+import { ChoiceChips } from './ui/ChoiceChips';
 import { Conversation } from './ui/Conversation';
 import { DebugInput } from './ui/DebugInput';
 import { DriverTruckCard } from './ui/DriverTruckCard';
@@ -29,11 +30,28 @@ function activityOf(state: VoiceState, phone: Phone): PhoneActivity {
 
 export default function App() {
   const voiceState = useVoice();
-  const { stage, fleet, request, calls, proposal, scenario } = useSession();
+  const { stage, fleet, request, calls, proposal, scenario, choices, retryAt } = useSession();
   const [starting, setStarting] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [tab, setTab] = useState<Phone>('driver');
   const truck = fleet[0];
   const started = voiceState.started;
   const ringing = stage === 'ringing';
+
+  // On a phone-sized screen only one phone shows at a time; follow whichever one needs attention.
+  const focus: Phone | null = ringing ? 'owner' : (voiceState.speaking ?? voiceState.listening);
+  const [followed, setFollowed] = useState<Phone | null>(null);
+  if (focus !== followed) {
+    setFollowed(focus);
+    if (focus) setTab(focus);
+  }
+
+  const reset = async () => {
+    setResetting(true);
+    await resetDemo();
+    setResetting(false);
+    setTab('driver');
+  };
 
   const start = async () => {
     setStarting(true);
@@ -46,14 +64,21 @@ export default function App() {
     const activity = activityOf(voiceState, phone);
     const entries = voiceState.log[phone];
     const interim = voiceState.listening === phone ? voiceState.interim : '';
+    const picks = phone === 'owner' && choices && OWNER_TALKING.includes(stage) ? choices : null;
+    const dock = showDock && (
+      <>
+        {picks && <ChoiceChips choices={picks} onPick={(text) => typeReply('owner', text)} />}
+        <MicButton activity={activity} disabled={!started} onTap={() => tapMic(phone)} />
+      </>
+    );
     return (
-      <div className="phone-column">
+      <div className={`phone-column phone-column--${phone}`}>
         <PhoneFrame
           title={title}
           subtitle={subtitle}
           activity={activity}
           ringing={phone === 'owner' && ringing}
-          dock={showDock && <MicButton activity={activity} disabled={!started} onTap={() => tapMic(phone)} />}
+          dock={dock}
         >
           {screen}
         </PhoneFrame>
@@ -82,7 +107,7 @@ export default function App() {
   ) : SEARCHING.includes(stage) || (stage === 'declined' && calls.length > 0) ? (
     <>
       <RequestSummary request={request} />
-      <ProposalBanner stage={stage} proposal={proposal} />
+      <ProposalBanner stage={stage} proposal={proposal} retryAt={retryAt} />
       <CallBoard
         calls={calls}
         ranked={stage !== 'calling'}
@@ -120,11 +145,32 @@ export default function App() {
         onStart={start}
         onLangChange={(lang) => voice.setInputLang(lang)}
         onScenarioChange={(next) => session.update({ scenario: next })}
+        resetting={resetting}
+        onReset={reset}
       />
 
       <Notices problems={voiceState.problems} />
 
-      <main className="phones">
+      <div className="phone-tabs" role="tablist" aria-label="Choose a phone">
+        {(['driver', 'owner'] as const).map((phone) => {
+          const busy = phone === focus && tab !== phone;
+          return (
+            <button
+              key={phone}
+              type="button"
+              role="tab"
+              aria-selected={tab === phone}
+              className={`phone-tabs__tab${tab === phone ? ' phone-tabs__tab--on' : ''}`}
+              onClick={() => setTab(phone)}
+            >
+              {phone === 'driver' ? `Driver · ${truck.driver}` : `Owner · ${owner.name}`}
+              {busy && <span className="phone-tabs__dot" aria-label="needs attention" />}
+            </button>
+          );
+        })}
+      </div>
+
+      <main className="phones" data-tab={tab}>
         {column(
           'driver',
           `Driver · ${truck.driver}`,

@@ -62,6 +62,8 @@ class VoiceEngine {
   private listenControl: AbortController | null = null;
   private typedReply: { phone: Phone; deliver: (text: string) => void } | null = null;
   private nextId = 1;
+  /** While halted (during a reset), every say and listen ends at once, so running flows wind down. */
+  private halted = false;
 
   constructor() {
     window.addEventListener('online', () => this.setProblem('offline', false));
@@ -112,6 +114,7 @@ class VoiceEngine {
 
   /** Sauda speaks a line on one phone. The mic stays closed until it finishes. */
   async say(phone: Phone, line: Line): Promise<SpeakResult> {
+    if (this.halted) return 'interrupted';
     this.stopListening();
     this.speakControl?.abort();
     const control = new AbortController();
@@ -129,6 +132,7 @@ class VoiceEngine {
 
   /** Opens the mic on one phone and waits for a reply, silence, or a typed reply in debug mode. */
   listen(phone: Phone, windowMs = DEFAULT_WINDOW_MS): Promise<Heard> {
+    if (this.halted) return Promise.resolve({ kind: 'cancelled' });
     this.stopListening();
     const control = new AbortController();
     this.listenControl = control;
@@ -190,10 +194,17 @@ class VoiceEngine {
     this.listenControl?.abort();
   }
 
-  reset() {
+  /** First half of a reset: stop talking and listening, and refuse anything new. */
+  halt() {
+    this.halted = true;
     this.interrupt();
     this.stopListening();
-    this.update({ log: { driver: [], owner: [] } });
+  }
+
+  /** Second half of a reset, once the old flow has ended: clear both phones and carry on. */
+  resume() {
+    this.halted = false;
+    this.update({ log: { driver: [], owner: [] }, interim: '', speaking: null, listening: null });
   }
 }
 

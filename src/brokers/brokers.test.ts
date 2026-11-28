@@ -76,6 +76,14 @@ describe('scenarios', () => {
     expect((combo?.[0].detourKm ?? 0) + (combo?.[1].detourKm ?? 0)).toBeLessThan(60);
   });
 
+  it('asks a vague broker once for a rate, then leaves his offer unranked for the owner to check', () => {
+    const kapoor = call('kapoor', 'low_market', 41000);
+    const asks = kapoor.lines.filter((l) => l.who === 'sauda' && l.line.show.includes('Kitna denge'));
+    expect(asks).toHaveLength(1);
+    expect(kapoor.offer?.flags).toEqual(['unclear']);
+    expect(rankOffers([kapoor.offer as Offer, call('sharma').offer as Offer]).map((o) => o.brokerId)).toEqual(['sharma']);
+  });
+
   it('gives part-load brokers no full-load price', () => {
     expect(openingPrice(brokerIn('normal', brokerById('singh')))).toBeNull();
   });

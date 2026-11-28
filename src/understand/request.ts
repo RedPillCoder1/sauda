@@ -1,6 +1,6 @@
 import { routeAverage } from '../data/seed';
 import type { LoadRequest, Truck } from '../data/types';
-import { findCities, type CityMention } from './cities';
+import { findCities, splitPlaceSuffixes, type CityMention } from './cities';
 import { findNumbers } from './numbers';
 import { parseTime } from './time';
 import { keyOf, keySet, tokenize } from './text';
@@ -19,12 +19,16 @@ export interface ParsedRequest {
 }
 
 const TONNES = keySet(['ton', 'tan', 'tons', 'tonne', 'tonnes', 'टन']);
-const CLOCK = keySet(['baje', 'bje', 'बजे', 'am', 'pm']);
+const CLOCK = keySet(['baje', 'bje', 'बजे', 'am', 'pm', 'vajta', 'वाजता']);
 
 // "Nagpur se" is where the load starts; "Nagpur ka load", "Nagpur tak", "Nagpur ke liye" is where it goes.
-const ORIGIN_AFTER = keySet(['se', 'say', 'से']);
+// Marathi works the same way: "Nagpur hun" or "pasun" for the start, "Nagpur cha load" or "paryant" for the end.
+const ORIGIN_AFTER = keySet(['se', 'say', 'से', 'hun', 'pasun', 'हून', 'पासून']);
 const ORIGIN_BEFORE = keySet(['from']);
-const DESTINATION_AFTER = keySet(['ka', 'ki', 'ke', 'tak', 'ko', 'liye', 'wala', 'का', 'की', 'के', 'तक', 'को', 'लिए', 'वाला']);
+const DESTINATION_AFTER = keySet([
+  'ka', 'ki', 'ke', 'tak', 'ko', 'liye', 'wala', 'का', 'की', 'के', 'तक', 'को', 'लिए', 'वाला',
+  'cha', 'chi', 'che', 'paryant', 'चा', 'ची', 'चे', 'पर्यंत', 'ला',
+]);
 const DESTINATION_BEFORE = keySet(['to', 'for']);
 
 function roleOf(tokens: string[], mention: CityMention): CityField | null {
@@ -37,7 +41,7 @@ function roleOf(tokens: string[], mention: CityMention): CityField | null {
 
 /** Reads one sentence from the owner. Only the fields actually said are returned. */
 export function parseRequest(text: string, truck: Truck, now = new Date()): ParsedRequest {
-  const tokens = tokenize(text);
+  const tokens = splitPlaceSuffixes(tokenize(text));
   const parsed: ParsedRequest = {};
   const used = new Set<number>();
 

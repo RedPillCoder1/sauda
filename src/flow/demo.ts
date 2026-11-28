@@ -10,35 +10,58 @@ import { classifyYesNo } from '../understand/yesNo';
 import { offerSearch, ownerAlreadyTold, tellingOwner } from './phrases';
 import { cancelCalls } from './calls';
 import { collectRequest } from './requestDialog';
-import { answerWaitingOffer, search } from './search';
+import { answerNoOffers, answerWaitingOffer, search } from './search';
 import { session } from './session';
+import { askTwice } from './talk';
 
 let busy = false;
 let handOverTo: Phone | null = null;
+/** The flow that is running now, so a reset can wait for it to end. */
+let currentTask: Promise<void> = Promise.resolve();
 
-async function run(task: () => Promise<void>) {
-  if (busy) return;
+function run(task: () => Promise<void>): Promise<void> {
+  if (busy) return Promise.resolve();
   busy = true;
-  try {
-    await task();
-  } finally {
-    busy = false;
-    const next = handOverTo;
-    handOverTo = null;
-    if (next) void turn(next);
-  }
+  currentTask = (async () => {
+    try {
+      await task();
+    } finally {
+      busy = false;
+      const next = handOverTo;
+      handOverTo = null;
+      if (next) void turn(next);
+    }
+  })();
+  return currentTask;
+}
+
+/** "Reset demo": back to the start of the chosen market, with both phones cleared. */
+export async function resetDemo() {
+  handOverTo = null;
+  voice.halt();
+  stopRinging();
+  cancelCalls();
+  await currentTask;
+  // A flow that was ending may have started the ringtone or a call on its way out.
+  stopRinging();
+  cancelCalls();
+  session.reset();
+  voice.resume();
 }
 
 /** Driver: "Gaadi khali ho gayi, Delhi mein". Asks once more if the city or the news is missing. */
 async function driverReport(firstReply: string) {
   let report = parseDriverReport(firstReply);
   if (!report.empty || !report.city) {
-    const heard = await voice.ask('driver', lines.driverWhere);
-    if (heard.kind !== 'speech') return;
-    const again = parseDriverReport(heard.text);
+    const reply = await askTwice('driver', lines.driverWhere);
+    if (reply === null) return;
+    const again = parseDriverReport(reply);
     report = { empty: report.empty || again.empty || again.city !== null, city: again.city ?? report.city };
   }
-  if (!report.empty) return;
+  if (!report.empty) {
+    await voice.say('driver', lines.notClear);
+    return;
+  }
 
   const city = report.city ?? session.truck().city;
   session.updateTruck({ status: 'empty', city });
@@ -82,6 +105,8 @@ async function respond(phone: Phone, heard: Heard) {
     await requestThenSearch(heard.text);
   } else if (stage === 'offer') {
     await answerWaitingOffer(heard.text, session.get().request);
+  } else if (stage === 'no_offers') {
+    await answerNoOffers(heard.text, session.get().request);
   } else if (stage === 'booked') {
     await voice.say('owner', lines.alreadyBooked);
   } else if (stage === 'calling') {
@@ -106,8 +131,8 @@ export function answerCall() {
   if (!session.moveTo('asking')) return;
   stopRinging();
   void run(async () => {
-    const heard = await voice.ask('owner', offerSearch(session.truck()));
-    if (heard.kind === 'speech') await answerOffer(heard.text);
+    const reply = await askTwice('owner', offerSearch(session.truck()));
+    if (reply !== null) await answerOffer(reply);
     else {
       session.moveTo('draft');
       await voice.say('owner', lines.draftSaved);

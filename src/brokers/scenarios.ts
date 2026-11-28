@@ -6,6 +6,8 @@ interface BrokerSetup {
   available?: boolean;
   offerRange?: { min: number; max: number };
   partLoads?: PartLoad[];
+  /** Won't name a firm rate ("aas paas kar denge"). */
+  vague?: boolean;
 }
 
 export const scenarioLabels: Record<Scenario, string> = {
@@ -21,13 +23,14 @@ const setups: Record<Scenario, Record<string, BrokerSetup>> = {
     sharma: { offerRange: { min: 39000, max: 41000 } },
     bharat: { offerRange: { min: 40000, max: 40500 } },
     jaimata: { offerRange: { min: 58000, max: 59000 } },
-    kapoor: { offerRange: { min: 42000, max: 43000 } },
+    kapoor: { offerRange: { min: 42000, max: 43000 }, vague: true },
   },
   no_offers: Object.fromEntries(brokers.map((b) => [b.id, { available: false }])),
 };
 
 export interface BrokerToday extends Broker {
   available: boolean;
+  vague: boolean;
 }
 
 /** A broker as he is in the chosen scenario. */
@@ -36,6 +39,7 @@ export function brokerIn(scenario: Scenario, broker: Broker): BrokerToday {
   return {
     ...broker,
     available: setup.available ?? true,
+    vague: setup.vague ?? false,
     offerRange: setup.offerRange ?? broker.offerRange,
     partLoads: setup.partLoads ?? broker.partLoads,
   };
