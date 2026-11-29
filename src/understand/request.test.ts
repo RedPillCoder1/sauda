@@ -99,7 +99,7 @@ describe('sanity checks', () => {
   const complete = { from: 'Delhi', to: 'Nagpur', tonnes: 20, readyBy: at(1, 8), floorPrice: 45000 };
 
   it('asks again about a floor price ten times too low', () => {
-    expect(findConcern({ ...complete, floorPrice: 4500 }, demoTruck)).toEqual({
+    expect(findConcern({ ...complete, floorPrice: 4500 }, demoTruck, now)).toEqual({
       kind: 'price_check',
       said: 4500,
       alternative: 45000,
@@ -107,15 +107,15 @@ describe('sanity checks', () => {
   });
 
   it('asks again about more tonnes than the truck carries', () => {
-    expect(findConcern({ ...complete, tonnes: 25 }, demoTruck)).toEqual({ kind: 'tonnes_over', said: 25, capacity: 20 });
+    expect(findConcern({ ...complete, tonnes: 25 }, demoTruck, now)).toEqual({ kind: 'tonnes_over', said: 25, capacity: 20 });
   });
 
   it('skips the price check on a route with no known average', () => {
-    expect(findConcern({ ...complete, to: 'Jaipur', floorPrice: 4500 }, demoTruck)).toBeNull();
+    expect(findConcern({ ...complete, to: 'Jaipur', floorPrice: 4500 }, demoTruck, now)).toBeNull();
   });
 
   it('accepts a sensible request', () => {
-    expect(findConcern(complete, demoTruck)).toBeNull();
+    expect(findConcern(complete, demoTruck, now)).toBeNull();
   });
 });
 
