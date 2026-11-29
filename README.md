@@ -13,9 +13,11 @@ Built for the India Runs on Voice hackathon, theme: Livelihoods and small busine
 
 ## The problem
 
-- After every delivery, a small fleet owner needs a load for the way back. Today he fills forms on load apps (from, to, truck type, weight, date, rate), types and scrolls in WhatsApp load groups, or calls broker after broker. It can take one to three days while the truck stands idle.
+- After every delivery, a small fleet owner needs a load for the way back. Today he fills forms on load apps (from, to, truck type, weight, date, rate), types and scrolls in WhatsApp load groups, or calls broker after broker. Trucks can wait two to five days for a return load on many routes.
 - An estimated 25 to 30 percent of truck return trips in India run empty. An empty trip either costs the owner or doubles his customer's fare.
 - India has about 1.25 crore trucks run by about 35 lakh operators, and around 75 percent of those operators own fewer than five trucks. They are the people Sauda is for.
+
+<sub>Sources: waiting times from IFTRT, reported by [Autocar Pro](https://www.autocarpro.in/news/truck-rentals-fell-3-4-on-key-routes-during-first-half-of-july-iftrt-127552) (July 2025); empty return trips from a KPMG estimate quoted by [ClickPost](https://www.clickpost.ai/blog/logistics-cost-statistics-india) (November 2026); trucks and operators from [Redseer](https://redseer.com/articles/unlocking-growth-in-indias-fragmented-trucking-sector/) (December 2024). All are estimates.</sub>
 
 ## How it works
 
@@ -37,10 +39,10 @@ Every spoken line is stored three ways: Devanagari for the Hindi voice, Roman Hi
 
 ### Rules Sauda always follows
 
-- **Nothing is booked without a clear yes.** "Pakka?", "chalo dekhte hain" or "ji, sochna padega" get "Haan ya nahi?", never a booking.
+- **Nothing is booked without a clear yes.** "Chalo dekhte hain" or "ji, sochna padega" get "Haan ya nahi?", never a booking.
 - **The floor price is never said to a broker.** Sauda counters at most twice, 5 to 8 percent above the best offer so far, and never agrees to pay upfront.
 - **Red flags:** an offer more than 25 percent above the route's usual fare, or any request for an advance. Red-flagged offers are shown but never put to the owner.
-- **Late loads** (loading after the owner's time) are marked and ranked last. **A broker who won't name a rate** is asked once, then marked "Owner check needed" and left unranked.
+- **Late loads** (loading after the owner's time) are marked and ranked below every on-time offer. **A broker who won't name a rate** is asked once, then marked "Owner check needed" and left unranked.
 - **Every request opens by saying it is an AI assistant** acting for a named owner.
 
 ### Sauda network first, phone as the fallback
