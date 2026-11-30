@@ -6,6 +6,7 @@ Finding a return load today means filling forms on load apps, typing and scrolli
 
 ![Sauda: the driver's phone and the owner's phone side by side, with the broker offers ranked](docs/sauda-screen.png)
 
+- **Demo video (2:39):** https://youtu.be/QN-AlVstCIo
 - **Live demo:** https://redpillcoder1.github.io/sauda/ (open in Google Chrome)
 - **Pitch deck:** [docs/sauda-pitch-deck.pdf](docs/sauda-pitch-deck.pdf)
 
